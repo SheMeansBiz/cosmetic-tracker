@@ -1,5 +1,5 @@
 // Service Worker: сначала сеть (чтобы обновления приходили сразу), без сети — из кэша.
-const CACHE = 'cosmetic-v2';
+const CACHE = 'cosmetic-v3';
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './db.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',

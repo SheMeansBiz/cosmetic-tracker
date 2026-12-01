@@ -255,3 +255,5 @@ h3 { color: var(--text); font-size: 13px; }
 .mini .bars small { display: none; }
 .mini > b { width: 28px; text-align: right; }
 .starpick button { font-size: 30px; padding: 2px 0; }
+.banner { background: #FFEEF1; border: 0; box-shadow: none; }
+.banner .btn.primary { background: #fff; color: var(--text); border: 1px solid #F2C9D2; }
