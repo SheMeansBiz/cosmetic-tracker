@@ -1,9 +1,9 @@
 :root {
-  --bg: #FDF9FA; --bg2: #FAF5F6; --card: #FFFFFF; --line: #F2E4E8;
-  --accent: #9E2A47; --accent-h: #821F38; --pink: #F4DCE2; --pink-t: #7A1C33;
-  --text: #23191C; --muted: #6E5D62;
-  --ok: #3D7A5D; --bad: #C23B4E; --warn: #C98A2C;
-  --shadow: 0 1px 2px rgba(122, 28, 51, .04), 0 6px 18px rgba(122, 28, 51, .06);
+  --bg: #F3F1EE; --bg2: #EAE7E2; --card: #FFFFFF; --line: #DDD8D1;
+  --accent: #C8102E; --accent-h: #A00D25; --pink: #FFE1E6; --pink-t: #9A0C23;
+  --text: #111111; --muted: #5C5752;
+  --ok: #1E7A4C; --bad: #C8102E; --warn: #B86E00;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 4px 14px rgba(0, 0, 0, .06);
   --r: 18px; --tab: 66px;
   --serif: ui-serif, "New York", Georgia, serif;
 }
@@ -132,7 +132,7 @@ legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 2px; }
 .empty { text-align: center; color: var(--muted); padding: 32px 12px; }
 
 /* таб-бар */
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; justify-content: center; background: rgba(253, 249, 250, .92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; justify-content: center; background: rgba(255, 255, 255, .94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .tab { flex: 1; max-width: 140px; height: var(--tab); border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: inherit; font-size: 11px; color: var(--muted); cursor: pointer; }
 .tab svg { width: 25px; height: 25px; }
 .tab.on { color: var(--accent); font-weight: 600; }
@@ -206,3 +206,32 @@ input.note { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; bo
 .pair img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pair span { position: absolute; left: 6px; bottom: 6px; font-size: 11px; background: rgba(0,0,0,.45); color: #fff; padding: 2px 8px; border-radius: 999px; }
 .pair .nophoto span { position: static; display: grid; place-items: center; height: 100%; background: none; color: var(--muted); }
+
+/* v3: иконки категорий, меньше текста */
+.row { display: flex; align-items: center; gap: 12px; }
+.ico { flex: 0 0 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; }
+.it { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.it b { font-weight: 700; font-size: 16px; }
+.it small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.use { padding: 10px 12px; gap: 12px; }
+.use.on { background: #F2FBF6; border-color: #9ED3B5; }
+.use.on .check { background: var(--ok); border-color: var(--ok); }
+.check { border-color: #BDB6AE; border-radius: 50%; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.meta span { font-size: 13px; background: var(--bg); border-radius: 999px; padding: 4px 10px; }
+.price { color: var(--text); font-size: 15px; white-space: nowrap; }
+.rank { align-items: center; }
+.rank .ico { flex-basis: 34px; height: 34px; font-size: 17px; border-radius: 10px; }
+.seg button.on { color: var(--text); }
+.seg.area button.on { background: var(--text); color: #fff; }
+.chipbtn.on { background: var(--text); border-color: var(--text); color: #fff; }
+.scores .chipbtn { font-size: 24px; }
+.scores .chipbtn.on { background: var(--pink); border-color: var(--accent); }
+.fab { width: 60px; height: 60px; padding: 0; font-size: 30px; border-radius: 50%; }
+.banner { background: var(--card); border: 2px solid var(--accent); }
+.banner.soft { border: 1px dashed var(--line); background: none; box-shadow: none; }
+.hint { display: block; color: var(--text); }
+h3 { color: var(--text); font-size: 13px; }
+.actions .btn.sm { min-width: 44px; }
+.progress { background: var(--bg2); }
+.progress i { background: var(--ok) !important; }

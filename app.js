@@ -55,11 +55,11 @@ const CAT_MAP = { 'Тонизирование': 'Тонер / эссенция',
 
 // Сочетания активов: общая информация, не медицинский совет.
 const CONFLICTS = [
-  [['Ретинол'], ['AHA', 'BHA'], 'Ретинол и кислоты в один раз могут раздражать кожу. Обычно их ставят на разные вечера.'],
-  [['Ретинол'], ['Витамин С'], 'Ретинол и витамин C: обычно C утром, ретинол вечером.'],
-  [['Ретинол'], ['Бензоил пероксид'], 'Бензоил пероксид ослабляет ретинол. Лучше в разное время суток.'],
-  [['Витамин С'], ['AHA', 'BHA'], 'Витамин C и кислоты вместе могут сделать кожу чувствительнее.'],
-  [['AHA'], ['BHA'], 'Две кислоты в один раз — сильная нагрузка. Если щиплет, разнеси по дням.'],
+  [['Ретинол'], ['AHA', 'BHA'], 'Ретинол + кислоты: разнеси по разным вечерам'],
+  [['Ретинол'], ['Витамин С'], 'Витамин C утром, ретинол вечером'],
+  [['Ретинол'], ['Бензоил пероксид'], 'Бензоил ослабляет ретинол: в разное время'],
+  [['Витамин С'], ['AHA', 'BHA'], 'Витамин C + кислоты: риск раздражения'],
+  [['AHA'], ['BHA'], 'Две кислоты сразу: если щиплет — разнеси'],
 ];
 const PHOTOSENSITIVE = ['Ретинол', 'AHA', 'BHA', 'Витамин С'];
 
@@ -86,10 +86,10 @@ const PROFILE = {
   ],
 };
 const PHASES = [
-  [5, 'менструальная', 'Кожа может быть суше и чувствительнее: мягкое очищение, меньше кислот.'],
-  [13, 'фолликулярная', 'Кожа в лучшей форме: хорошее время для активов и пилингов.'],
-  [16, 'овуляция', 'Кожа сияет, но может быть жирнее.'],
-  [99, 'лютеиновая', 'Больше жирности и высыпаний: внимательнее к очищению, помогает BHA.'],
+  [5, 'менструальная', 'Мягкий уход, без кислот'],
+  [13, 'фолликулярная', 'Лучшее время для активов и пилингов'],
+  [16, 'овуляция', 'Кожа может быть жирнее'],
+  [99, 'лютеиновая', 'Больше очищения, BHA от высыпаний'],
 ];
 
 const ICON = {
@@ -261,37 +261,37 @@ function hints(ids) {
   const out = CONFLICTS.filter(([a, b]) => a.some(x => acts.has(x)) && b.some(x => acts.has(x))).map(c => c[2]);
   if (S.area !== 'face') return out;
   const pr = profile('face') || {}, conds = pr.conditions || [];
-  if (S.period === 'morning' && !ps.some(p => p.category === 'SPF') && PHOTOSENSITIVE.some(x => acts.has(x))) out.push('В уходе есть активы, после которых кожа чувствительнее к солнцу. Нужен SPF.');
-  if (S.period === 'evening' && [...acts].some(x => PHOTOSENSITIVE.includes(x)) && D.bottles.every(b => b.status !== 'active' || productOfBottle(b.id)?.category !== 'SPF'))
-    out.push('На полке нет SPF, а в уходе есть ретинол или кислоты. Утром без SPF будет риск пигментации.');
-  if (conds.includes('Беременность / ГВ') && acts.has('Ретинол')) out.push('Ретинол при беременности и ГВ обычно не используют. Обсуди с врачом.');
-  if ((conds.includes('Розацеа') || pr.skinType === 'Чувствительная') && ['Ретинол', 'AHA', 'BHA'].some(x => acts.has(x)))
-    out.push('При чувствительной коже ретинол и кислоты вводят осторожно: 2–3 раза в неделю.');
+  const photo = [...acts].some(x => PHOTOSENSITIVE.includes(x));
+  if (S.period === 'morning' && photo && !ps.some(p => p.category === 'SPF')) out.push('Ретинол или кислоты → нужен SPF');
+  if (S.period === 'evening' && photo && D.bottles.every(b => b.status !== 'active' || productOfBottle(b.id)?.category !== 'SPF')) out.push('Нет SPF на полке, а утром он нужен');
+  if (conds.includes('Беременность / ГВ') && acts.has('Ретинол')) out.push('Ретинол при беременности и ГВ — спроси врача');
+  if ((conds.includes('Розацеа') || pr.skinType === 'Чувствительная') && ['Ретинол', 'AHA', 'BHA'].some(x => acts.has(x))) out.push('Чувствительная кожа: ретинол и кислоты 2–3 раза в неделю');
   return out;
 }
 
 // ---------- общие куски разметки ----------
-const chips = p => `<span class="chips">${p.actives.map(a => `<i class="chip">${esc(a)}</i>`).join('')}${p.keepInFridge ? '<i class="chip cold">❄ в холодильнике</i>' : ''}</span>`;
-const thumb = src => src ? `<img class="thumb" src="${src}" alt="">` : `<span class="thumb">${ICON.bottle}</span>`;
-const stat = (label, val, hl) => `<div class="stat ${hl ? 'hl' : ''}"><small>${label}</small><b>${val}</b></div>`;
+const CAT_ICON = {
+  'Очищение': ['🫧', '#D6E8FB'], 'Гаджеты': ['🔆', '#E4DEF9'], 'Пилинги': ['🍋', '#FFEDB8'], 'Тонер / эссенция': ['💦', '#D3F0E2'],
+  'Актив / сыворотка': ['🧪', '#FAD7DE'], 'Маски': ['🎭', '#ECD9F8'], 'Глаза': ['👁️', '#DCE6F2'], 'Увлажнение': ['💧', '#D1ECF7'],
+  'SPF': ['☀️', '#FFE6A3'], 'Точечные': ['🎯', '#F9D6CF'], 'Губы': ['💋', '#FBD3DC'],
+  'Шампунь': ['🧴', '#D6E8FB'], 'Кондиционер': ['🌸', '#FAD7DE'], 'Маска': ['🎭', '#ECD9F8'], 'Кожа головы': ['🌿', '#D3F0E2'],
+  'Несмываемое': ['💧', '#D1ECF7'], 'Термозащита': ['🔥', '#FFDDBF'], 'Укладка': ['💨', '#E4DEF9'],
+};
+const ico = cat => { const [e, c] = CAT_ICON[cat] || ['🧴', '#EEE']; return `<span class="ico" style="background:${c}">${e}</span>`; };
+const fullName = p => `${p.brand ? esc(p.brand) + ' ' : ''}${esc(p.name)}`;
+// крупно — категория, мелко — что это за средство; у гаджетов наоборот
+const item = (p, right = '') => `${ico(p.category)}<span class="it"><b>${isGadget(p) ? fullName(p) : esc(p.category)}</b><small>${isGadget(p) ? 'гаджет' : fullName(p)}</small></span>${right}`;
+const meta = parts => `<div class="meta">${parts.filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div>`;
 const areaSwitch = () => `<div class="seg area">${Object.entries(AREAS).map(([v, t]) =>
-  `<button data-act="area" data-v="${v}" class="${S.area === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-const hasCheckin = (l, area) => !!(l[area + 'Checkin'] || l.checkin);
-const slider = (group, key, label, val) => `<label class="slider"><span>${label}<b data-out="${group}.${key}">${val}</b></span>
-  <input type="range" min="1" max="5" step="1" value="${val}" data-chg="metric" data-group="${group}" data-key="${key}"></label>`;
-const leftText = s => s.left == null ? '' : s.left < 0 ? `<span class="bad">срок истёк ${fmtDate(s.expires)}</span>` : `<span class="${s.left <= 30 ? 'warn' : ''}">годен ещё ${dn(s.left)}</span>`;
-const schedText = p => p.frequency === 'sos' ? 'когда нужно' : (p.frequency === 'daily' ? 'каждый день' : WEEK.filter(([v]) => p.scheduleDays.includes(v)).map(x => x[1]).join(', ')) + ' · ' + p.timeOfDay.map(t => t === 'morning' ? 'утро' : 'вечер').join(' и ');
-const sub = p => `${esc(p.brand)}${p.brand ? ' · ' : ''}${esc(p.category)}`;
+  `<button data-act="area" data-v="${v}" class="${S.area === v ? 'on' : ''}">${v === 'face' ? '🙂' : '💇‍♀️'} ${t}</button>`).join('')}</div>`;
 const header = (title, subtitle, right = '') => `<header class="top"><div><h1>${title}</h1>${subtitle ? `<p class="sub">${subtitle}</p>` : ''}</div>${right}</header>`;
+const left = s => s.left == null ? '' : s.left < 0 ? '<b class="bad">⏳ истёк</b>' : `<span class="${s.left <= 30 ? 'warn' : ''}">⏳ ${s.left <= 60 ? dn(s.left) : Math.round(s.left / 30) + ' мес'}</span>`;
+const FACES = ['😣', '😕', '😐', '🙂', '😍'];
+const iconBtn = (act, id, emoji, label, cls = '') => `<button class="btn sm ${cls}" data-act="${act}" data-id="${id}" aria-label="${label}">${emoji}${label ? ' ' + label : ''}</button>`;
 
 function useRow(b, on) {
-  const p = prod(b.productId), s = bottleStats(b);
-  const right = isGadget(p) ? `${b.usesCount}<small>раз</small>` : `${money(s.cpu, b.currency)}<small>1 раз</small>`;
-  return `<button class="use ${on ? 'on' : ''}" data-act="toggle" data-id="${b.id}">
-    <span class="check">${on ? ICON.check : ''}</span>
-    <span class="use-main"><b>${esc(p.name)}</b><small>${sub(p)}</small>${p.actives.length || p.keepInFridge ? chips(p) : ''}</span>
-    <span class="cpu">${right}</span>
-  </button>`;
+  const p = prod(b.productId);
+  return `<button class="use ${on ? 'on' : ''}" data-act="toggle" data-id="${b.id}">${item(p)}<span class="check">${on ? ICON.check : ''}</span></button>`;
 }
 
 // ---------- 1. Полка ----------
@@ -312,27 +312,15 @@ function shelfLists(wd) {
 }
 
 function bottleCard(b) {
-  const p = prod(b.productId), s = bottleStats(b), bc = base();
-  const rows = [
-    stat('Цена · объём', `${money(b.price, b.currency)}${b.volume ? ` · ${b.volume} ${UNIT[b.unit]}` : ''}`),
-    stat('Применений', b.usesCount),
-    stat('Цена 1 раза', s.cpu != null ? money(s.cpu, b.currency) + (b.currency !== bc ? ` <span class="muted small">≈ ${money(s.cpuBase, bc)}</span>` : '') : '—', true),
-    stat('Открыто', s.days != null ? dn(s.days) : '—'),
-  ];
-  if (s.left != null) rows.push(stat('Срок', leftText(s)));
-  const r = b.rating;
+  const p = prod(b.productId), s = bottleStats(b), r = b.rating;
   return `<article class="card">
-    <div class="pcard-head">${thumb(b.photoBase64)}<div class="grow">
-      <div class="title-row"><b>${esc(p.name)}</b></div>
-      <small class="muted">${sub(p)} · ${esc(schedText(p))}</small>${p.actives.length || p.keepInFridge ? chips(p) : ''}</div></div>
-    ${r ? `<div class="ratings"><span>Эффект ${stars(r.effect)}</span><span>Цена/качество ${stars(r.value)}</span></div>` : ''}
-    <div class="stats">${rows.join('')}</div>
+    <div class="row">${item(p)}</div>
+    ${meta([b.price ? '💰 ' + money(b.price, b.currency) : '', s.days != null ? '📅 ' + dn(s.days) : '', left(s), r ? '✨ ' + stars(r.effect) : ''])}
     <div class="actions">
-      <button class="btn sm" data-act="edit" data-id="${p.id}">Изменить</button>
-      <button class="btn sm" data-act="rate" data-id="${b.id}">${r ? 'Оценка' : 'Оценить'}</button>
-      <button class="btn sm" data-act="empty" data-id="${b.id}">Закончилось</button>
-      <button class="btn sm" data-act="declutter" data-id="${b.id}">Выбросить / отдать</button>
-      <button class="btn sm ghost danger" data-act="delBottle" data-id="${b.id}">Удалить</button>
+      ${iconBtn('empty', b.id, '✓', 'Закончилось', 'primary')}
+      ${iconBtn('rate', b.id, '⭐', '')}
+      ${iconBtn('edit', p.id, '✏️', '')}
+      ${iconBtn('declutter', b.id, '🗑', '')}
     </div>
   </article>`;
 }
@@ -348,44 +336,41 @@ function viewShelf() {
   const hasDemo = D.products.some(p => p.isDemo);
   return `
   ${areaSwitch()}
-  ${header('Полка', `${now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} · ${WEEK_FULL[wd]}`)}
-  ${!profile(S.area) ? `<div class="card banner"><b>Начни с анкеты</b><p class="muted small">${face ? 'Тип кожи, проблемы, климат, цикл' : 'Тип волос, кожа головы, окрашивание'}. Заполняется один раз, по ней приложение даёт подсказки.</p><button class="btn sm primary" data-act="profile">Заполнить, 2 минуты</button></div>` : ''}
+  ${header('Полка', `${now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}, ${WEEK_FULL[wd]}`)}
+  ${!profile(S.area) ? `<div class="card banner row"><span class="grow"><b>📝 Анкета</b></span><button class="btn sm primary" data-act="profile">Заполнить</button></div>` : ''}
   <div class="seg">
-    <button data-act="period" data-v="morning" class="${S.period === 'morning' ? 'on' : ''}">☀︎ Утро</button>
-    <button data-act="period" data-v="evening" class="${S.period === 'evening' ? 'on' : ''}">☾ Вечер</button>
+    <button data-act="period" data-v="morning" class="${S.period === 'morning' ? 'on' : ''}">☀️ Утро</button>
+    <button data-act="period" data-v="evening" class="${S.period === 'evening' ? 'on' : ''}">🌙 Вечер</button>
   </div>
-  ${main.length ? `<div class="progress-line"><span>${done} из ${main.length}</span><div class="progress"><i style="width:${done / main.length * 100}%"></i></div></div>` : ''}
-  ${main.map(b => useRow(b, marked.includes(b.id))).join('') || `<div class="empty">На ${S.period === 'morning' ? 'утро' : 'вечер'} сегодня ничего нет.<br>Нажми «+ Добавить».</div>`}
-  ${warn.map(w => `<div class="hint"><span>💡</span><span>${esc(w)}</span></div>`).join('')}
+  ${main.length ? `<div class="progress-line"><span>${done}/${main.length}</span><div class="progress"><i style="width:${done / main.length * 100}%"></i></div></div>` : ''}
+  ${main.map(b => useRow(b, marked.includes(b.id))).join('') || '<div class="empty">Пусто</div>'}
+  ${warn.map(w => `<div class="hint">💡 ${esc(w)}</div>`).join('')}
 
-  ${sos.length ? `<h3>Специальный уход</h3><p class="muted small" style="margin:-4px 0 8px">Когда нужно: маски, пилинги, точечные</p>${sos.map(b => useRow(b, marked.includes(b.id))).join('')}` : ''}
-  ${cyc ? `<div class="card cycle"><small class="muted">День цикла ${cyc.day} · ${cyc.name} фаза</small><p class="small">${cyc.tip}</p></div>` : ''}
+  ${sos.length ? `<h3>Специальный уход</h3>${sos.map(b => useRow(b, marked.includes(b.id))).join('')}` : ''}
+  ${cyc ? `<div class="hint">🌙 <b>День ${cyc.day}</b> · ${cyc.name}. ${cyc.tip}</div>` : ''}
   ${weeklyCard()}
 
-  ${open.length ? `<button class="collapse" data-act="openList"><span>Всё, что открыто · ${open.length}</span><span>${S.openList ? '▴' : '▾'}</span></button>
+  ${open.length ? `<button class="collapse" data-act="openList"><span>Всё открытое · ${open.length}</span><span>${S.openList ? '▴' : '▾'}</span></button>
     ${S.openList ? open.map(bottleCard).join('') : ''}` : ''}
-  ${hasDemo ? `<div class="card banner soft"><p class="small">Сейчас здесь примеры, чтобы было видно, как всё работает. FOREO и LED-маска — твои, они останутся.</p><button class="btn sm" data-act="clearDemo">Убрать примеры</button></div>` : ''}
-  <button class="btn primary fab" data-act="add" data-dest="active">+ Добавить</button>`;
+  ${hasDemo ? `<div class="card banner soft row"><span class="grow small">Это примеры</span><button class="btn sm" data-act="clearDemo">Убрать</button></div>` : ''}
+  <button class="btn primary fab" data-act="add" data-dest="active">＋</button>`;
 }
 
 // Оценка раз в неделю: изменения кожи заметны за 2–4 недели, ежедневная оценка — шум и лишняя нагрузка.
 const lastWeekLog = area => Object.values(D.logs).filter(l => l.week?.[area]?.score).sort((a, b) => b.date.localeCompare(a.date))[0];
 function weeklyCard() {
-  const area = S.area, face = area === 'face';
+  const area = S.area;
   const last = lastWeekLog(area), ago = last ? daysBetween(last.date, today()) : null;
-  const photoLine = '';
   if (ago != null && ago < 7 && !S.weekOpen) {
-    return `<div class="weekdone"><span>✓ ${face ? 'Кожа' : 'Волосы'}: неделя оценена, ${stars(last.week[area].score)}</span><button class="linkbtn" data-act="weekOpen">изменить</button></div>${photoLine}`;
+    return `<div class="weekdone"><span>✓ Неделя ${FACES[last.week[area].score - 1]}</span><button class="linkbtn" data-act="weekOpen">изменить</button></div>`;
   }
   const w = (ago != null && ago < 7 ? last : getLog(today())).week?.[area] || {};
-  return `<h3>Как ${face ? 'кожа' : 'волосы'} за неделю</h3>
+  return `<h3>Как ${area === 'face' ? 'кожа' : 'волосы'} за неделю</h3>
   <div class="card">
-    <p class="muted small">Раз в неделю, 10 секунд. 1 — плохо, 5 — отлично</p>
-    <div class="scores">${[1, 2, 3, 4, 5].map(n => `<button class="chipbtn ${w.score === n ? 'on' : ''}" data-act="wscore" data-v="${n}">${n}</button>`).join('')}</div>
-    <b class="lbl">Что беспокоило</b>
+    <div class="scores">${FACES.map((f, i) => `<button class="chipbtn ${w.score === i + 1 ? 'on' : ''}" data-act="wscore" data-v="${i + 1}">${f}</button>`).join('')}</div>
     <div class="chips-row">${WEEK_ISSUES[area].map(t => `<button class="chipbtn ${(w.issues || []).includes(t) ? 'on' : ''}" data-act="wissue" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-    <input class="note" data-chg="wnote" placeholder="Заметка, если хочется" value="${esc(w.note || '')}">
-  </div>${photoLine}`;
+    <input class="note" data-chg="wnote" placeholder="Заметка" value="${esc(w.note || '')}">
+  </div>`;
 }
 
 // ---------- 2. Запас ----------
@@ -400,17 +385,14 @@ function viewStock() {
   const exp = expiring();
   return `
   ${areaSwitch()}
-  ${header('Запас', `${list.length} не открыто · на ${money(sum, base())}`)}
-  ${exp.length ? `<div class="card soon"><b class="lbl">Скоро заканчивается срок</b>${exp.map(({ b, s }) => `<div class="rank"><span>${esc(productOfBottle(b.id).name)} <span class="muted small">${b.status === 'stock' ? 'в запасе' : 'открыто'}</span></span><span class="${s.left < 0 ? 'bad' : 'muted'}">${s.left < 0 ? 'истёк' : s.left === 0 ? 'сегодня' : 'через ' + dn(s.left)}</span></div>`).join('')}</div>` : ''}
+  ${header('Запас', list.length ? `${list.length} шт · ${money(sum, base())}` : '')}
+  ${exp.length ? `<div class="card soon">${exp.map(({ b, s }) => `<div class="rank"><span>${fullName(productOfBottle(b.id))}${b.status === 'active' ? ' <span class="muted small">открыто</span>' : ''}</span>${left(s)}</div>`).join('')}</div>` : ''}
   ${list.map(({ b, s }) => { const p = prod(b.productId); return `<article class="card">
-    <div class="pcard-head">${thumb(b.photoBase64)}<div class="grow">
-      <div class="title-row"><b>${esc(p.name)}</b></div><small class="muted">${sub(p)}</small></div></div>
-    <div class="stats">${stat('Цена', money(b.price, b.currency))}${stat('Куплено', fmtDate(b.boughtDate))}${stat('Срок годности', s.left != null ? leftText(s) : 'не указан')}</div>
-    <div class="actions"><button class="btn sm primary" data-act="openStock" data-id="${b.id}">Открыла</button>
-      <button class="btn sm" data-act="edit" data-id="${p.id}">Изменить</button>
-      <button class="btn sm ghost danger" data-act="delBottle" data-id="${b.id}">Удалить</button></div>
-  </article>`; }).join('') || '<p class="empty">Запаса нет.<br>Купила впрок — добавь сюда, и я напомню о сроке.</p>'}
-  <button class="btn primary fab" data-act="add" data-dest="stock">+ В запас</button>`;
+    <div class="row">${item(p)}</div>
+    ${meta([b.price ? '💰 ' + money(b.price, b.currency) : '', left(s)])}
+    <div class="actions">${iconBtn('openStock', b.id, '✓', 'Открыла', 'primary')}${iconBtn('edit', p.id, '✏️', '')}${iconBtn('delBottle', b.id, '🗑', '')}</div>
+  </article>`; }).join('') || '<p class="empty">📦 Пусто</p>'}
+  <button class="btn primary fab" data-act="add" data-dest="stock">＋</button>`;
 }
 
 // ---------- 3. Вишлист ----------
@@ -419,24 +401,23 @@ function viewWish() {
   const sum = list.reduce((a, p) => a + (Number(p.wishPrice) || 0), 0);
   return `
   ${areaSwitch()}
-  ${header('Вишлист', `${list.length} ${plural(list.length, 'средство', 'средства', 'средств')}${sum ? ` · около ${money(sum, base())}` : ''}`)}
+  ${header('Вишлист', sum ? `≈ ${money(sum, base())}` : '')}
   ${list.map(p => `<article class="card">
-    <div class="title-row"><b>${esc(p.name)}</b>${p.wishPrice ? `<span class="pill wishlist">${money(Number(p.wishPrice), base())}</span>` : ''}</div>
-    <small class="muted">${sub(p)}</small>
-    ${p.wishNote ? `<div class="verdict">${esc(p.wishNote)}</div>` : ''}
-    <div class="actions"><button class="btn sm primary" data-act="bought" data-id="${p.id}">Купила</button>
-      <button class="btn sm ghost danger" data-act="delProduct" data-id="${p.id}">Удалить</button></div>
-  </article>`).join('') || '<p class="empty">Пока пусто. Добавляй то, что хочешь попробовать.</p>'}
-  <button class="btn primary fab" data-act="add" data-dest="wish">+ Хочу</button>`;
+    <div class="row">${item(p, p.wishPrice ? `<b class="price">${money(Number(p.wishPrice), base())}</b>` : '')}</div>
+    ${p.wishNote ? `<p class="muted small" style="margin-top:8px">${esc(p.wishNote)}</p>` : ''}
+    <div class="actions">${iconBtn('bought', p.id, '🛍', 'Купила', 'primary')}${iconBtn('delProduct', p.id, '🗑', '')}</div>
+  </article>`).join('') || '<p class="empty">🤍 Пусто</p>'}
+  <button class="btn primary fab" data-act="add" data-dest="wish">＋</button>`;
 }
 
 // ---------- 4. Архив ----------
 function pairBlock(b) {
   const a = bPhoto(b.id, 'before'), z = bPhoto(b.id, 'after');
   if (!a && !z) return '';
-  const fig = (x, t) => x ? `<figure><img src="${x.imageWebpBase64}" alt="${t}"><span>${t} · ${fmtDate(x.date)}</span></figure>` : `<figure class="nophoto"><span>${t}: нет фото</span></figure>`;
+  const fig = (x, t) => x ? `<figure><img src="${x.imageWebpBase64}" alt="${t}"><span>${t}</span></figure>` : `<figure class="nophoto"><span>${t} —</span></figure>`;
   return `<div class="pair">${fig(a, 'До')}${fig(z, 'После')}</div>`;
 }
+
 function viewArchive() {
   const all = areaBottles().filter(b => ['empty', 'decluttered'].includes(b.status))
     .sort((a, b) => (b.closedDate || '').localeCompare(a.closedDate || ''));
@@ -445,65 +426,46 @@ function viewArchive() {
   const list = all.filter(b => S.archCat === 'all' || prod(b.productId).category === S.archCat);
   return `
   ${areaSwitch()}
-  ${header('Архив', `${all.length} ${plural(all.length, 'баночка', 'баночки', 'баночек')} закончилось`)}
-  ${cats.length > 1 ? `<div class="seg scroll">${[['all', 'Все'], ...cats.map(c => [c, c])].map(([v, t]) => `<button data-act="archCat" data-v="${esc(v)}" class="${S.archCat === v ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>` : ''}
+  ${header('Архив', all.length ? `${all.length} шт` : '')}
+  ${cats.length > 1 ? `<div class="seg scroll">${[['all', 'Все'], ...cats.map(c => [c, (CAT_ICON[c]?.[0] || '') + ' ' + c])].map(([v, t]) => `<button data-act="archCat" data-v="${esc(v)}" class="${S.archCat === v ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>` : ''}
   ${list.map(b => {
     const p = prod(b.productId), s = bottleStats(b), r = b.rating;
     const perDay = s.days && b.price ? b.price / s.days : null;
     return `<article class="card">
-      <div class="title-row"><b>${esc(p.name)}</b>${r ? `<span class="pill ${r.rebuy ? 'approved' : 'rejected'}">${r.rebuy ? 'куплю снова' : 'не куплю'}</span>` : ''}</div>
-      <small class="muted">${sub(p)}${b.status === 'decluttered' ? ' · выброшено / отдано' : ''}</small>
-      <div class="ratings"><span>Эффект ${stars(r?.effect)}</span><span>Цена/качество ${stars(r?.value)}</span></div>
-      <div class="stats">${stat('Хватило на', s.days != null ? dn(s.days) : '—', true)}${stat('Цена', money(b.price, b.currency))}${stat('В день', money(perDay, b.currency))}${stat('Закончилось', fmtDate(b.closedDate))}</div>
-      ${r?.note ? `<div class="verdict">${esc(r.note)}</div>` : ''}
+      <div class="row">${item(p, r ? `<span class="pill ${r.rebuy ? 'approved' : 'rejected'}">${r.rebuy ? '↻' : '✕'}</span>` : '')}</div>
+      ${r ? `<div class="ratings"><span>✨ ${stars(r.effect)}</span><span>💰 ${stars(r.value)}</span></div>` : ''}
+      ${meta([s.days != null ? '⏱ ' + dn(s.days) : '', perDay ? money(perDay, b.currency) + '/день' : '', b.status === 'decluttered' ? '🗑 выброшено' : ''])}
+      ${r?.note ? `<p class="muted small" style="margin-top:6px">${esc(r.note)}</p>` : ''}
       ${pairBlock(b)}
-      <div class="actions"><button class="btn sm ${r ? '' : 'primary'}" data-act="rate" data-id="${b.id}">${r ? 'Изменить оценку' : 'Оценить'}</button>
-        ${!r || r.rebuy ? `<button class="btn sm" data-act="rebuy" data-id="${p.id}">Купить снова</button>` : ''}</div>
+      <div class="actions">${iconBtn('rate', b.id, '⭐', r ? '' : 'Оценить', r ? '' : 'primary')}${!r || r.rebuy ? iconBtn('rebuy', p.id, '↻', 'Купить') : ''}</div>
     </article>`;
-  }).join('') || '<p class="empty">Здесь будут закончившиеся баночки с оценками.<br>На «Полке» нажми «Закончилось» у баночки.</p>'}`;
+  }).join('') || '<p class="empty">🗄 Пусто</p>'}`;
 }
 
 // ---------- 5. Аналитика ----------
-function areaScore(l, area) {
-  return l.week?.[area]?.score ?? null;
-}
+function areaScore(l, area) { return l.week?.[area]?.score ?? null; }
 
-const barChart = (items, fmt, has = true) => {
+const barChart = (items, fmt) => {
   const max = Math.max(...items.map(x => x.v || 0), 0.0001);
-  return `<div class="bars">${items.map(x => `<div title="${esc(x.t || '')}${x.v ? ': ' + fmt(x.v) : ''}"><i class="${x.v && has ? 'has' : ''}" style="height:${x.v ? x.v / max * 100 : 2}%"></i><small>${x.l}</small></div>`).join('')}</div>`;
+  return `<div class="bars">${items.map(x => `<div title="${esc(x.t || '')}${x.v ? ': ' + fmt(x.v) : ''}"><i class="${x.v ? 'has' : ''}" style="height:${x.v ? x.v / max * 100 : 2}%"></i><small>${x.l}</small></div>`).join('')}</div>`;
 };
 
 const bPhoto = (id, kind) => D.photos.find(x => x.bottleId === id && x.kind === kind);
 function photosOf(z) { return D.photos.filter(p => p.zone === z).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id); }
-
-function productsInPeriod(from, to) {
-  const count = {};
-  for (const l of Object.values(D.logs)) {
-    if (l.date < from || l.date > to) continue;
-    const ps = new Set([...(l.morningBottleIds || []), ...(l.eveningBottleIds || [])].map(productOfBottle).filter(p => p && p.area === S.area));
-    for (const p of ps) count[p.id] = (count[p.id] || 0) + 1;
-  }
-  return Object.entries(count).map(([id, n]) => ({ p: prod(Number(id)), n })).sort((a, b) => b.n - a.n);
-}
 
 function compareBlock(list) {
   let A = list.find(p => p.id === S.cmp.a) || list[0];
   let B = list.find(p => p.id === S.cmp.b) || list[list.length - 1];
   if (A === B) B = list.find(p => p !== A);
   S.cmp = { a: A.id, b: B.id };
-  const [from, to] = A.date <= B.date ? [A.date, B.date] : [B.date, A.date];
-  const used = productsInPeriod(from, to);
-  const opt = sel => options(list.map(p => [p.id, fmtDateLong(p.date) + (p.note ? ' · ' + p.note.slice(0, 24) : '')]), sel);
+  const opt = sel => options(list.map(p => [p.id, fmtDate(p.date) + (p.note ? ' · ' + p.note.slice(0, 20) : '')]), sel);
   return `<div class="card">
     <div class="row2"><label class="f">До<select data-chg="cmpA">${opt(A.id)}</select></label><label class="f">После<select data-chg="cmpB">${opt(B.id)}</select></label></div>
     <div class="split">
       <img src="${B.imageWebpBase64}" alt="После"><img class="before" src="${A.imageWebpBase64}" alt="До"><div class="divider"></div>
-      <span class="lbl l">До · ${fmtDate(A.date)}</span><span class="lbl r">После · ${fmtDate(B.date)}</span>
+      <span class="lbl l">До</span><span class="lbl r">После</span>
       <input type="range" min="0" max="100" value="50" data-inp="split" aria-label="Шторка до / после">
     </div>
-    <p class="muted small" style="margin-top:8px">${dn(daysBetween(from, to))} между снимками · двигай шторку пальцем</p>
-    <b class="lbl" style="margin-top:12px">Чем пользовалась в эти дни</b>
-    ${used.length ? used.slice(0, 8).map(u => `<div class="rank"><span>${esc(u.p.name)} <span class="muted small">${esc(u.p.brand)}</span></span><span class="muted">${dn(u.n)}</span></div>`).join('') : '<p class="muted small">В эти даты нет отметок.</p>'}
   </div>`;
 }
 
@@ -518,87 +480,81 @@ function viewStats() {
       : s.days ? b.usesCount / Math.max(1, s.days) * 7 : 0;
     dayCost += s.cpuBase * perWeek / 7;
   }
-  // расходы по месяцам: по дате покупки
   const now = new Date(), months = [];
   for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ k: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, l: MONTHS[d.getMonth()], v: 0 }); }
   for (const b of bs) { const d = b.boughtDate || b.openedDate; const m = d && months.find(x => d.startsWith(x.k)); if (m && b.price) m.v += toBase(b.price, b.currency); }
-  const thisMonth = months[5].v, avgMonth = months.reduce((a, m) => a + m.v, 0) / 6;
   const stockSum = bs.filter(b => b.status === 'stock').reduce((a, b) => a + toBase(b.price, b.currency), 0);
   const lost = bs.filter(b => b.status === 'decluttered' || prod(b.productId)?.status === 'rejected').reduce((a, b) => a + toBase(b.price, b.currency), 0);
 
-  // сколько хватает по категориям
   const last = {};
   for (const b of bs) {
     if (b.status !== 'empty' || !b.openedDate || !b.closedDate) continue;
     const c = prod(b.productId).category; last[c] ??= []; last[c].push(daysBetween(b.openedDate, b.closedDate));
   }
-  const lasting = Object.entries(last).map(([c, a]) => [c, Math.round(a.reduce((x, y) => x + y, 0) / a.length), a.length]).sort((a, b) => b[1] - a[1]);
+  const lasting = Object.entries(last).map(([c, a]) => [c, Math.round(a.reduce((x, y) => x + y, 0) / a.length)]).sort((a, b) => b[1] - a[1]);
 
   const weeks = [...Array(12)].map((_, i) => {
     const to = shiftDays(-7 * (11 - i)), from = shiftDays(-7 * (11 - i) - 6);
     const sc = Object.values(D.logs).filter(l => l.date >= from && l.date <= to).map(l => areaScore(l, S.area)).filter(v => v != null);
     return { v: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null, l: i % 3 === 2 ? fmtDate(to).replace('.', '') : '', t: 'неделя до ' + fmtDate(to) };
   });
-  // карта эффективности: эффект против стоимости в месяц
   const map = bs.filter(b => ['active', 'empty', 'decluttered'].includes(b.status) && b.price && !isGadget(prod(b.productId))).map(b => {
     const s = bottleStats(b), d = Math.max(14, s.days || 0);
     return { b, p: prod(b.productId), r: b.rating, month: toBase(b.price, b.currency) / d * 30 };
   });
   const rated = map.filter(x => x.r).sort((a, b) => b.r.effect - a.r.effect || a.month - b.month);
-  const unrated = map.filter(x => !x.r && x.b.status === 'active');
-  const verdict = r => r.effect >= 4 && r.value >= 4 ? ['approved', 'держим'] : r.effect <= 2 ? ['rejected', 'не работает'] : r.value <= 2 ? ['testing', 'дорого'] : ['archive', 'так себе'];
+  const unrated = map.filter(x => !x.r && x.b.status === 'active').length;
+  const verdict = r => r.effect >= 4 && r.value >= 4 ? ['approved', '👍'] : r.effect <= 2 ? ['rejected', '👎'] : r.value <= 2 ? ['testing', '💸'] : ['archive', '🤷'];
   const photos = photosOf(S.area);
   const pr = profile(S.area);
+  const kpi = (e, label, v, wide) => `<div class="card kpi ${wide ? 'wide' : ''}"><small>${e} ${label}</small><b>${money(v, bc)}</b></div>`;
 
   return `
   ${areaSwitch()}
-  ${header('Аналитика', S.area === 'face' ? 'кожа лица' : 'волосы и кожа головы')}
-  <div class="seg">${Object.keys(CUR).map(c => `<button data-act="base" data-v="${c}" class="${bc === c ? 'on' : ''}">${CUR[c]} ${c}</button>`).join('')}</div>
+  ${header('Аналитика')}
+  <div class="seg">${Object.keys(CUR).map(c => `<button data-act="base" data-v="${c}" class="${bc === c ? 'on' : ''}">${CUR[c]}</button>`).join('')}</div>
 
   <div class="kpis">
-    <div class="card kpi"><small>Уход в день</small><b>${money(dayCost, bc)}</b><p>в среднем, по тому, как часто пользуешься</p></div>
-    <div class="card kpi"><small>Уход в месяц</small><b>${money(dayCost * 30, bc)}</b><p>столько «съедаешь» средств за 30 дней</p></div>
-    <div class="card kpi"><small>Купила в этом месяце</small><b>${money(thisMonth, bc)}</b><p>в среднем ${money(avgMonth, bc)} в месяц за полгода</p></div>
-    <div class="card kpi"><small>Лежит в запасе</small><b>${money(stockSum, bc)}</b><p>деньги в неоткрытых баночках</p></div>
-    <div class="card kpi wide"><small>Потрачено впустую</small><b>${money(lost, bc)}</b><p>отсеянные и выброшенные раньше времени. Чем меньше, тем лучше</p></div>
+    ${kpi('📅', 'Уход в день', dayCost)}${kpi('🗓', 'Уход в месяц', dayCost * 30)}
+    ${kpi('🛍', 'Куплено в ' + MONTHS[now.getMonth()], months[5].v)}${kpi('📦', 'В запасе', stockSum)}
+    ${kpi('🗑', 'Впустую', lost, true)}
   </div>
 
-  <h3>Карта эффективности</h3>
-  <div class="card"><p class="muted small">Что работает и сколько стоит в месяц. Оценку ставь кнопкой «Оценить» у баночки</p>
-    ${rated.map(x => { const [c, t] = verdict(x.r); return `<div class="rank"><span>${esc(x.p.name)}<br>${stars(x.r.effect)} <span class="muted small">≈ ${money(x.month, bc)}/мес</span></span><span class="pill ${c}">${t}</span></div>`; }).join('') || '<p class="muted small">Пока нет оценок.</p>'}
-    ${unrated.length ? `<p class="muted small" style="margin-top:8px">Ещё не оценены: ${unrated.map(x => esc(x.p.name)).join(', ')}</p>` : ''}
+  <h3>Что работает</h3>
+  <div class="card">
+    ${rated.map(x => { const [c, t] = verdict(x.r); return `<div class="rank">${ico(x.p.category)}<span class="grow">${fullName(x.p)}<br>${stars(x.r.effect)}</span><span class="muted small">${money(x.month, bc)}/мес</span><span class="pill ${c}">${t}</span></div>`; }).join('') || '<p class="muted small">Нет оценок</p>'}
+    ${unrated ? `<p class="muted small" style="margin-top:8px">⭐ Без оценки: ${unrated}</p>` : ''}
   </div>
 
-  <h3>Покупки по месяцам</h3>
+  <h3>Покупки</h3>
   <div class="card">${barChart(months, v => money(v, bc))}</div>
 
-  <h3>Состояние по неделям</h3>
-  <div class="card"><p class="muted small">Твоя оценка «как ${S.area === 'face' ? 'кожа' : 'волосы'} за неделю», 1–5. Выше — лучше</p>${barChart(weeks, v => fmtNum(v, 1))}</div>
+  <h3>${S.area === 'face' ? 'Кожа' : 'Волосы'} по неделям</h3>
+  <div class="card">${barChart(weeks, v => FACES[Math.round(v) - 1])}</div>
 
   <h3>До / после</h3>
-  ${photos.length >= 2 ? compareBlock(photos) : `<div class="card muted small">Нужно минимум 2 фото. Сейчас: ${photos.length}.</div>`}
+  ${photos.length >= 2 ? compareBlock(photos) : ''}
   ${photos.length ? `<div class="grid">${[...photos].reverse().map(p => `<figure class="ph"><img src="${p.imageWebpBase64}" alt="" loading="lazy"><span>${fmtDate(p.date)}</span><button data-act="delPhoto" data-id="${p.id}" aria-label="Удалить фото">✕</button></figure>`).join('')}</div>` : ''}
-  <button class="btn block" data-act="addPhoto" style="margin:10px 0 4px">+ Фото</button>
+  <button class="btn block" data-act="addPhoto" style="margin:10px 0 4px">📷 Фото</button>
 
-  <h3>Сколько хватает</h3>
-  <div class="card">${lasting.length ? lasting.map(([c, d, n]) => `<div class="rank"><span>${esc(c)} <span class="muted small">· ${n} шт.</span></span><b>${dn(d)}</b></div>`).join('') : '<p class="muted small">Появится, когда закончится первая баночка.</p>'}</div>
+  ${lasting.length ? `<h3>Сколько хватает</h3><div class="card">${lasting.map(([c, d]) => `<div class="rank">${ico(c)}<span class="grow">${esc(c)}</span><b>${dn(d)}</b></div>`).join('')}</div>` : ''}
 
   <h3>Анкета</h3>
-  <div class="card">${pr ? `<p class="small">${esc([...PROFILE[S.area], ...PROFILE.common].map(([k]) => pr[k]).flat().filter(Boolean).join(' · '))}</p><p class="muted small" style="margin-top:6px">Обновлена ${fmtDate(pr.updated)}. Обновляй раз в сезон.</p>` : '<p class="muted small">Не заполнена.</p>'}
-    <button class="btn sm" data-act="profile" style="margin-top:10px">${pr ? 'Изменить' : 'Заполнить'}</button></div>
+  <div class="card row">${pr ? `<span class="grow small">${esc([...PROFILE[S.area], ...PROFILE.common].map(([k]) => pr[k]).flat().filter(Boolean).slice(0, 6).join(' · '))}</span>` : '<span class="grow muted small">Не заполнена</span>'}
+    <button class="btn sm" data-act="profile">✏️</button></div>
 
-  <h3>Курсы валют</h3>
+  <h3>Курс</h3>
   <div class="card">
     <div class="rate">1 $ = <input type="number" inputmode="decimal" step="0.01" min="0.01" value="${r.THB}" data-chg="rate" data-cur="THB"> ฿</div>
     <div class="rate">1 $ = <input type="number" inputmode="decimal" step="0.01" min="0.01" value="${r.RUB}" data-chg="rate" data-cur="RUB"> ₽</div>
   </div>
 
-  <h3>Резервная копия</h3>
+  <h3>Копия данных</h3>
   <div class="card">
-    <div class="actions" style="margin-top:0"><button class="btn primary" data-act="export">Сохранить копию</button><button class="btn" data-act="import">Восстановить</button></div>
-    <p class="muted small" style="margin-top:10px">Всё хранится только в этом телефоне. Раз в неделю сохраняй копию в «Файлы» → iCloud: если удалить иконку, данные пропадут.</p>
+    <div class="actions" style="margin-top:0"><button class="btn primary" data-act="export">💾 Сохранить</button><button class="btn" data-act="import">Восстановить</button></div>
+    <p class="muted small" style="margin-top:8px">Раз в неделю в «Файлы» → iCloud</p>
   </div>
-  <p class="disclaimer" style="margin-top:20px">Подсказки — общая информация, не медицинский совет.</p>`;
+  <p class="disclaimer" style="margin-top:20px">Подсказки — не медицинский совет</p>`;
 }
 
 // ---------- модальные окна ----------
@@ -629,7 +585,7 @@ function viewAdd() {
     <label class="check-line"><input type="checkbox" name="fridge"> Хранить в холодильнике</label>`}`;
   const own = D.products.filter(p => p.area === S.area && p.status !== 'rejected');
   const quick = ex ? '' : `<div class="quick"><input data-quick placeholder="Одной строкой: COSRX пенка 390 бат 150 мл" value="${esc(m.quickText || '')}"><button type="button" class="btn sm primary" data-act="parse">Заполнить</button></div>
-    <p class="muted small" style="margin:-6px 0 12px">Можно надиктовать: нажми 🎤 на клавиатуре. Потом проверь поля ниже.</p>`;
+    <p class="muted small" style="margin:-6px 0 12px">🎤 можно голосом</p>`;
   return `${sheetHead(`Добавить · ${AREAS[S.area].toLowerCase()}`)}
   ${own.length ? `<div class="seg">
     <button type="button" data-act="addMode" data-v="new" class="${!ex ? 'on' : ''}">Новое средство</button>
@@ -652,10 +608,9 @@ function viewAdd() {
         ${dest === 'active' ? `<label class="f">Открыто<input name="openedDate" type="date" value="${today()}"></label>` : '<span></span>'}
       </div>
       <div class="row2">
-        <label class="f">Годен после вскрытия<select name="pao">${options([['3', '3 мес'], ['6', '6 мес'], ['9', '9 мес'], ['12', '12 мес'], ['18', '18 мес'], ['24', '24 мес'], ['', 'не указан']], '12')}</select></label>
-        <label class="f">Годен до (на упаковке)<input name="expiryDate" type="date"></label>
+        <label class="f">После вскрытия (12M)<select name="pao">${options([['3', '3 мес'], ['6', '6 мес'], ['9', '9 мес'], ['12', '12 мес'], ['18', '18 мес'], ['24', '24 мес'], ['', 'не указан']], '12')}</select></label>
+        <label class="f">Годен до<input name="expiryDate" type="date"></label>
       </div>
-      <p class="muted small" style="margin-bottom:10px">«Годен после вскрытия» — значок открытой баночки с цифрой, например 12M.</p>
       <label class="f">Фото баночки (необязательно)<input name="photo" type="file" accept="image/*"></label>
     </div>` : ''}
     <button class="btn primary block" type="submit">Сохранить</button>
@@ -677,6 +632,7 @@ function viewEdit() {
     <fieldset><legend>Активы</legend><div class="cbchips">${[...new Set([...AREA_ACTIVES[p.area], ...p.actives])].map(a => cb('actives', a, a, p.actives.includes(a))).join('')}</div></fieldset>
     <label class="check-line"><input type="checkbox" name="fridge" ${p.keepInFridge ? 'checked' : ''}> Хранить в холодильнике</label>
     <button class="btn primary block" type="submit">Сохранить</button>
+    <button class="btn ghost danger block" type="button" data-act="delProduct" data-id="${p.id}">🗑 Удалить совсем</button>
   </form>`;
 }
 
@@ -712,7 +668,6 @@ function viewProfile() {
   const q = ([key, title, mode, list]) => `<fieldset><legend>${title}</legend><div class="cbchips">${list.map(v =>
     cb(key, v, v, mode === 'one' ? pr[key] === v : (pr[key] || []).includes(v), mode === 'one' ? 'radio' : 'checkbox')).join('')}</div></fieldset>`;
   return `${sheetHead(`Анкета · ${AREAS[area].toLowerCase()}`)}
-  <p class="muted small" style="margin-bottom:12px">Лицо и волосы заполняются отдельно. Возраст и цикл общие.</p>
   <form data-form="profile" class="form">
     ${PROFILE[area].map(q).join('')}
     <label class="f">Возраст<input name="age" type="number" inputmode="numeric" min="10" max="100" value="${esc(D.settings.age || '')}"></label>
@@ -721,10 +676,9 @@ function viewProfile() {
     <label class="f">Лекарства и добавки<input name="meds" value="${esc(pr.meds || '')}" placeholder="Например: изотретиноин, железо"></label>
     <div class="section"><b class="lbl">Цикл</b>
       <div class="row2">
-        <label class="f">Первый день последних месячных<input name="cycleStart" type="date" value="${esc(c.start || '')}"></label>
-        <label class="f">Длина цикла, дней<input name="cycleLen" type="number" inputmode="numeric" min="20" max="45" value="${esc(c.len || 28)}"></label>
+        <label class="f">Начало месячных<input name="cycleStart" type="date" value="${esc(c.start || '')}"></label>
+        <label class="f">Цикл, дней<input name="cycleLen" type="number" inputmode="numeric" min="20" max="45" value="${esc(c.len || 28)}"></label>
       </div>
-      <p class="muted small">По этим датам приложение покажет фазу и подскажет уход.</p>
     </div>
     <button class="btn primary block" type="submit">Сохранить</button>
   </form>`;
@@ -734,7 +688,6 @@ function viewPhotoAdd() {
   const m = S.modal, b = m.bottleId && bottle(m.bottleId);
   if (b) return `${sheetHead('Фото «до»')}
   <p class="muted" style="margin-bottom:6px">${esc(productOfBottle(b.id).name)}</p>
-  <p class="muted small" style="margin-bottom:12px">Сфоткай ${S.area === 'face' ? 'лицо' : 'волосы'} сейчас, в начале. Когда баночка закончится, я попрошу фото «после» и покажу их рядом.</p>
   <form data-form="photo" class="form">
     <label class="f">Фото<input type="file" name="file" accept="image/*" required></label>
     <input type="hidden" name="date" value="${today()}">
