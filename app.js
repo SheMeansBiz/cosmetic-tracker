@@ -4,8 +4,12 @@ import { db, STORES } from './db.js';
 const AREAS = { face: 'Лицо', hair: 'Волосы' };
 const AREA_CATS = {
   face: ['Очищение', 'Гаджеты', 'Пилинги', 'Тонер / эссенция', 'Актив / сыворотка', 'Маски', 'Глаза', 'Увлажнение', 'SPF', 'Точечные', 'Губы'],
-  hair: ['Шампунь', 'Кондиционер', 'Маска', 'Кожа головы', 'Несмываемое', 'Термозащита', 'Укладка', 'Гаджеты'],
+  hair: ['Шампунь', 'Кондиционер', 'Маска', 'Кожа головы', 'Несмываемое', 'Термозащита', 'Укладка', 'Сухой шампунь', 'Гаджеты'],
 };
+// Волосы делятся на уход и укладку (вместо утра/вечера)
+const STYLE_CATS = ['Термозащита', 'Укладка', 'Сухой шампунь', 'Гаджеты'];
+const hairSection = p => STYLE_CATS.includes(p.category) ? 'style' : 'care';
+const HAIR_SECTIONS = { care: '🧴 Уход', style: '💨 Укладка' };
 // Порядок нанесения: гаджеты для лица идут сразу после очищения.
 // Слова для быстрого ввода одной строкой: по ним угадываем категорию.
 const CAT_WORDS = {
@@ -15,7 +19,7 @@ const CAT_WORDS = {
     ['Маски', /маск|mask/i], ['Глаза', /глаз|eye/i], ['Губы', /губ|lip/i], ['Точечные', /точеч|spot|патч|patch/i],
     ['Увлажнение', /крем|cream|увлаж|moist|эмульс|lotion|гель/i], ['Гаджеты', /foreo|led|массаж|роллер|гуаша|прибор/i]],
   hair: [['Шампунь', /шампун|shampoo/i], ['Кондиционер', /кондиц|бальзам|conditioner/i], ['Маска', /маск|mask/i],
-    ['Термозащита', /термо|heat/i], ['Укладка', /уклад|лак|мусс|воск|паст|спрей для объ|styling|mousse|wax|hairspray/i],
+    ['Сухой шампунь', /сух\S* шампун|dry shampoo/i], ['Термозащита', /термо|heat/i], ['Укладка', /уклад|лак|мусс|воск|паст|спрей для объ|styling|mousse|wax|hairspray/i],
     ['Кожа головы', /кожи головы|scalp|лосьон для кож|пилинг для кож/i], ['Несмываемое', /несмыв|масло|oil|сыворот|serum|leave/i],
     ['Гаджеты', /фен|утюж|плойк|dyson|расчёс|щётк/i]],
 };
@@ -114,13 +118,20 @@ const PROFILE = {
     ['concerns', 'Что беспокоит', 'many', ['Акне', 'Постакне', 'Пигментация', 'Морщины', 'Обезвоженность', 'Покраснения', 'Расширенные поры', 'Чёрные точки', 'Тусклость', 'Круги под глазами']],
   ],
   hair: [
-    ['hairType', 'Тип волос', 'one', ['Прямые', 'Волнистые', 'Кудрявые']],
-    ['thickness', 'Толщина', 'one', ['Тонкие', 'Средние', 'Плотные']],
+    ['hairType', 'Тип волос', 'one', ['Прямые', 'Волнистые', 'Кудрявые', 'Мелкие кудри']],
+    ['length', 'Длина', 'one', ['Короткие', 'До плеч', 'Ниже лопаток', 'Очень длинные']],
+    ['thickness', 'Толщина волоса', 'one', ['Тонкие', 'Средние', 'Плотные']],
+    ['density', 'Густота', 'one', ['Редкие', 'Средние', 'Густые']],
     ['porosity', 'Пористость', 'one', ['Низкая', 'Средняя', 'Высокая', 'Не знаю']],
-    ['scalp', 'Кожа головы', 'one', ['Сухая', 'Нормальная', 'Жирная', 'Перхоть', 'Чувствительная']],
-    ['concerns', 'Что беспокоит', 'many', ['Выпадение', 'Ломкость', 'Секутся', 'Пушатся', 'Тусклые', 'Нет объёма', 'Медленно растут']],
-    ['color', 'Окрашивание', 'one', ['Нет', 'Краска', 'Осветление', 'Хна / басма']],
-    ['heat', 'Фен / утюжок', 'one', ['Редко', '1–3 раза в неделю', 'Каждый день']],
+    ['scalp', 'Кожа головы', 'one', ['Сухая', 'Нормальная', 'Жирная', 'Смешанная']],
+    ['scalpIssues', 'Кожа головы беспокоит', 'many', ['Перхоть', 'Зуд', 'Быстро жирнеет', 'Шелушение', 'Раздражение', 'Ничего']],
+    ['concerns', 'Что беспокоит в волосах', 'many', ['Выпадение', 'Ломкость', 'Секутся', 'Пушатся', 'Тусклые', 'Нет объёма', 'Медленно растут', 'Путаются', 'Сухие кончики']],
+    ['goals', 'Чего хочу', 'many', ['Отрастить', 'Укрепить', 'Объём', 'Гладкость', 'Блеск', 'Сохранить цвет', 'Здоровая кожа головы', 'Подчеркнуть кудри']],
+    ['color', 'Окрашивание', 'one', ['Нет', 'Краска', 'Осветление', 'Тонирование', 'Хна / басма']],
+    ['chem', 'Химия и процедуры', 'many', ['Кератин / ботокс', 'Химическая завивка', 'Ламинирование', 'Наращивание', 'Нет']],
+    ['wash', 'Как часто мою', 'one', ['Каждый день', 'Через день', '2 раза в неделю', 'Раз в неделю']],
+    ['heat', 'Фен / утюжок / плойка', 'one', ['Редко', '1–3 раза в неделю', 'Каждый день']],
+    ['styling', 'Как обычно укладываю', 'many', ['Сохнут сами', 'Фен', 'Брашинг', 'Утюжок', 'Плойка', 'Хвост / пучок', 'Косы']],
   ],
   common: [
     ['climate', 'Климат', 'one', ['Жарко и влажно', 'Жарко и сухо', 'Умеренный', 'Холодный']],
@@ -128,7 +139,13 @@ const PROFILE = {
     ['life', 'Условия жизни', 'many', ['Кондиционер', 'Много солнца', 'Сценический макияж', 'Перелёты', 'Недосып', 'Стресс', 'Бассейн / море']],
     ['conditions', 'Болезни и состояния', 'many', ['Розацеа', 'Дерматит', 'Псориаз', 'СПКЯ', 'Щитовидка', 'Анемия', 'Беременность / ГВ']],
   ],
+  commonHair: [
+    ['climate', 'Климат', 'one', ['Жарко и влажно', 'Жарко и сухо', 'Умеренный', 'Холодный']],
+    ['life', 'Что влияет', 'many', ['Много солнца', 'Бассейн / море', 'Жёсткая вода', 'Кондиционер', 'Головной убор / шлем', 'Тугие причёски', 'Стресс', 'Недосып', 'Диеты']],
+    ['conditions', 'Болезни и состояния', 'many', ['Себорейный дерматит', 'Псориаз', 'СПКЯ', 'Щитовидка', 'Анемия / низкий ферритин', 'После болезни', 'Беременность / ГВ']],
+  ],
 };
+const commonOf = area => area === 'hair' ? PROFILE.commonHair : PROFILE.common;
 const PHASES = [
   [5, 'менструальная', 'Мягкий уход, без кислот'],
   [13, 'фолликулярная', 'Лучшее время для активов и пилингов'],
@@ -145,7 +162,7 @@ const ICON = {
 const savedArea = (() => { try { return localStorage.getItem('area'); } catch { return null; } })();
 const S = {
   tab: 'shelf', area: savedArea === 'hair' ? 'hair' : 'face', period: new Date().getHours() < 15 ? 'morning' : 'evening',
-  archCat: 'all', openList: false, modal: null, cmp: { a: null, b: null },
+  hairSec: 'care', archCat: 'all', openList: false, modal: null, cmp: { a: null, b: null },
 };
 const D = { products: [], bottles: [], logs: {}, photos: [], settings: {} };
 
@@ -171,6 +188,8 @@ const bottle = id => D.bottles.find(b => b.id === id);
 const productOfBottle = id => prod(bottle(id)?.productId);
 const areaOf = p => p.area;
 const isGadget = p => p.category === GADGET;
+// в логах волосы всегда пишутся в «вечер» — раздел (уход/укладка) берётся из категории
+const slot = () => S.area === 'hair' ? 'evening' : S.period;
 const areaBottles = () => D.bottles.filter(b => { const p = prod(b.productId); return p && areaOf(p) === S.area; });
 
 const base = () => D.settings.baseCurrency;
@@ -257,6 +276,7 @@ function migrate(p) {
   if (!p.area || !AREAS[p.area]) p.area = ['Кожа головы', 'Длина волос'].includes(p.zone) ? 'hair' : 'face';
   p.category = CAT_MAP[p.category] || p.category;
   if (p.area === 'hair' && p.category === 'Очищение') p.category = 'Шампунь';
+  if (p.area === 'hair') p.timeOfDay = ['evening'];
   return p;
 }
 async function load() {
@@ -411,8 +431,8 @@ function shelfLists(wd) {
     const p = prod(b.productId);
     if (['rejected', 'wishlist'].includes(p.status)) continue;
     res.open.push(b);
-    if (p.frequency === 'sos') res.sos.push(b);
-    else if (p.timeOfDay.includes(S.period) && (p.frequency === 'daily' || p.scheduleDays.includes(wd))) res.main.push(b);
+    if (p.frequency === 'sos') { if (S.area !== 'hair' || hairSection(p) === S.hairSec) res.sos.push(b); }
+    else if ((S.area === 'hair' ? hairSection(p) === S.hairSec : p.timeOfDay.includes(S.period)) && (p.frequency === 'daily' || p.scheduleDays.includes(wd))) res.main.push(b);
   }
   const order = AREA_CATS[S.area];
   const byCat = (a, b) => order.indexOf(prod(a.productId).category) - order.indexOf(prod(b.productId).category);
@@ -437,7 +457,7 @@ function bottleCard(b) {
 function viewShelf() {
   const now = new Date(), wd = now.getDay(), face = S.area === 'face';
   const log = getLog(today());
-  const marked = log[S.period + 'BottleIds'], skip = log[S.period + 'Skip'];
+  const marked = log[slot() + 'BottleIds'], skip = log[slot() + 'Skip'];
   const { main, sos, open } = shelfLists(wd);
   const warn = hints([...new Set([...main.map(b => b.id), ...marked.filter(id => productOfBottle(id)?.area === S.area)])]);
   const done = main.filter(b => !skip.includes(b.id)).length;
@@ -447,9 +467,10 @@ function viewShelf() {
   ${areaSwitch()}
   ${header('Полка', `${now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}, ${WEEK_FULL[wd]}`)}
   ${!profile(S.area) ? `<div class="card banner row"><span class="grow"><b>📝 Анкета</b></span><button class="btn sm primary" data-act="profile">Заполнить</button></div>` : ''}
-  <div class="seg">
+  <div class="seg">${face ? `
     <button data-act="period" data-v="morning" class="${S.period === 'morning' ? 'on' : ''}">☀️ Утро</button>
-    <button data-act="period" data-v="evening" class="${S.period === 'evening' ? 'on' : ''}">🌙 Вечер</button>
+    <button data-act="period" data-v="evening" class="${S.period === 'evening' ? 'on' : ''}">🌙 Вечер</button>`
+    : Object.entries(HAIR_SECTIONS).map(([v, t]) => `<button data-act="hairSec" data-v="${v}" class="${S.hairSec === v ? 'on' : ''}">${t}</button>`).join('')}
   </div>
   ${main.length ? `<div class="progress-line"><span>${done}/${main.length}</span><div class="progress"><i style="width:${done / main.length * 100}%"></i></div></div>` : ''}
   ${main.map(b => useRow(b, !skip.includes(b.id), 'skip')).join('') || '<div class="empty">Пусто</div>'}
@@ -459,7 +480,7 @@ function viewShelf() {
     `<div class="card banner row"><span class="grow"><b>✨ Первое впечатление</b><span class="small">${esc(prod(b.productId).category)}</span></span><button class="btn sm primary" data-act="first" data-id="${b.id}">Оценить</button></div>`).join('')}
   ${backupDue() ? `<div class="card banner row"><span class="grow"><b>💾 Копия данных</b></span><button class="btn sm primary" data-act="export">Сохранить</button><button class="btn sm ghost" data-act="backupLater" aria-label="Позже">✕</button></div>` : ''}
 
-  ${sos.length ? `<h3>Специальный уход</h3>${sos.map(b => useRow(b, marked.includes(b.id))).join('')}` : ''}
+  ${sos.length ? `<h3>${face ? 'Специальный уход' : 'Когда нужно'}</h3>${sos.map(b => useRow(b, marked.includes(b.id))).join('')}` : ''}
   ${cyc ? `<div class="hint">🌙 <b>День ${cyc.day}</b> · ${cyc.name}. ${cyc.tip}</div>` : ''}
   ${weeklyCard()}
 
@@ -755,7 +776,7 @@ function viewAdd() {
     ${activesPicker(S.area, pre.actives || [])}
     <label class="f">Как часто<select name="frequency">${options(Object.entries(FREQ), pre.frequency || 'daily')}</select></label>
     <fieldset><legend>Дни недели (для «по дням недели»)</legend><div class="cbchips">${WEEK.map(([v, t]) => cb('days', v, t)).join('')}</div></fieldset>
-    <fieldset><legend>Время</legend><div class="cbchips">${cb('tod', 'morning', '☀︎ Утро', (pre.timeOfDay || []).includes('morning'))}${cb('tod', 'evening', '☾ Вечер', (pre.timeOfDay || []).includes('evening'))}</div></fieldset>
+    ${S.area === 'hair' ? '' : `<fieldset><legend>Время</legend><div class="cbchips">${cb('tod', 'morning', '☀︎ Утро', (pre.timeOfDay || []).includes('morning'))}${cb('tod', 'evening', '☾ Вечер', (pre.timeOfDay || []).includes('evening'))}</div></fieldset>`}
     <label class="check-line"><input type="checkbox" name="fridge"> Хранить в холодильнике</label>`}`;
   const own = D.products.filter(p => p.area === S.area && p.status !== 'rejected');
   const quick = ex ? '' : `<div class="quick"><input data-quick placeholder="Одной строкой: COSRX пенка 390 бат 150 мл" value="${esc(m.quickText || '')}"><button type="button" class="btn sm primary" data-act="parse">Заполнить</button></div>
@@ -821,7 +842,7 @@ function viewEdit() {
     </div>
     <label class="f">Как часто<select name="frequency">${options(Object.entries(FREQ), p.frequency)}</select></label>
     <fieldset><legend>Дни недели (для «по дням недели»)</legend><div class="cbchips">${WEEK.map(([v, t]) => cb('days', v, t, p.scheduleDays.includes(v))).join('')}</div></fieldset>
-    <fieldset><legend>Время</legend><div class="cbchips">${cb('tod', 'morning', '☀︎ Утро', p.timeOfDay.includes('morning'))}${cb('tod', 'evening', '☾ Вечер', p.timeOfDay.includes('evening'))}</div></fieldset>
+    ${p.area === 'hair' ? '' : `<fieldset><legend>Время</legend><div class="cbchips">${cb('tod', 'morning', '☀︎ Утро', p.timeOfDay.includes('morning'))}${cb('tod', 'evening', '☾ Вечер', p.timeOfDay.includes('evening'))}</div></fieldset>`}
     ${activesPicker(p.area, p.actives)}
     <label class="check-line"><input type="checkbox" name="fridge" ${p.keepInFridge ? 'checked' : ''}> Хранить в холодильнике</label>
     ${bf}
@@ -865,21 +886,21 @@ function viewProfile() {
   <form data-form="profile" class="form">
     ${PROFILE[area].map(q).join('')}
     <label class="f">Возраст<input name="age" type="number" inputmode="numeric" min="10" max="100" value="${esc(D.settings.age || '')}"></label>
-    ${PROFILE.common.map(q).join('')}
+    ${commonOf(area).map(q).join('')}
     <label class="f">Аллергии<input name="allergies" value="${esc(pr.allergies || '')}" placeholder="Например: эфирные масла"></label>
-    <label class="f">Лекарства и добавки<input name="meds" value="${esc(pr.meds || '')}" placeholder="Например: изотретиноин, железо"></label>
-    <div class="section"><b class="lbl">Цикл</b>
+    <label class="f">Лекарства и добавки<input name="meds" value="${esc(pr.meds || '')}" placeholder="${area === 'hair' ? 'Например: миноксидил, биотин, железо' : 'Например: изотретиноин, железо'}"></label>
+    ${area === 'hair' ? '' : `<div class="section"><b class="lbl">Цикл</b>
       <div class="row2">
         <label class="f">Начало месячных<input name="cycleStart" type="date" value="${esc(c.start || '')}"></label>
         <label class="f">Цикл, дней<input name="cycleLen" type="number" inputmode="numeric" min="20" max="45" value="${esc(c.len || 28)}"></label>
       </div>
-    </div>
+    </div>`}
     <button class="btn primary block" type="submit">Сохранить</button>
   </form>`;
 }
 
 const schedText = p => p.frequency === 'sos' ? 'когда нужно'
-  : `${p.timeOfDay.map(t => t === 'morning' ? '☀️' : '🌙').join('')} ${p.frequency === 'daily' ? 'каждый день' : WEEK.filter(([v]) => p.scheduleDays.includes(v)).map(([, t]) => t).join(' ')}`;
+  : `${p.area === 'hair' ? HAIR_SECTIONS[hairSection(p)].split(' ')[0] : p.timeOfDay.map(t => t === 'morning' ? '☀️' : '🌙').join('')} ${p.frequency === 'daily' ? 'каждый день' : WEEK.filter(([v]) => p.scheduleDays.includes(v)).map(([, t]) => t).join(' ')}`;
 const firstLine = f => f ? `<div class="ratings"><span>🧴 ${stars(f.texture)}</span><span>📦 ${stars(f.pack)}</span><span>${f.irritation ? '<b class="bad">⚠️ раздражение</b>' : '🙂 без раздражения'}</span></div>` : '';
 
 // последние 5 недель: нажатие на день — пользовалась / нет
@@ -934,7 +955,7 @@ function viewFirst() {
 
 function viewSettings() {
   const r = D.settings.rates, last = D.settings.lastBackup;
-  const prof = area => { const pr = profile(area); return `<div class="row set-row">${area === 'face' ? '🙂' : '💇‍♀️'}<span class="grow small">${pr ? esc([...PROFILE[area], ...PROFILE.common].map(([k]) => pr[k]).flat().filter(Boolean).slice(0, 5).join(' · ')) : '<span class="muted">Не заполнена</span>'}</span><button class="btn sm" data-act="profileOf" data-v="${area}">✏️</button></div>`; };
+  const prof = area => { const pr = profile(area); return `<div class="row set-row">${area === 'face' ? '🙂' : '💇‍♀️'}<span class="grow small">${pr ? esc([...PROFILE[area], ...commonOf(area)].map(([k]) => pr[k]).flat().filter(Boolean).slice(0, 5).join(' · ')) : '<span class="muted">Не заполнена</span>'}</span><button class="btn sm" data-act="profileOf" data-v="${area}">✏️</button></div>`; };
   return `${sheetHead('Настройки')}
   <h3>Анкета</h3>
   <div class="card">${prof('face')}${prof('hair')}</div>
@@ -1021,13 +1042,13 @@ async function compress(file, maxW, quality) {
 function openModal(m) { S.modal = m; render(); }
 
 async function toggleSkip(id) {
-  const l = getLog(today()), key = S.period + 'Skip', i = l[key].indexOf(id);
+  const l = getLog(today()), key = slot() + 'Skip', i = l[key].indexOf(id);
   i >= 0 ? l[key].splice(i, 1) : l[key].push(id);
   await saveLog(l); render();
 }
 
 async function toggleUse(id) {
-  const l = getLog(today()), key = S.period + 'BottleIds', b = bottle(id);
+  const l = getLog(today()), key = slot() + 'BottleIds', b = bottle(id);
   const i = l[key].indexOf(id);
   if (i >= 0) { l[key].splice(i, 1); b.usesCount = Math.max(0, b.usesCount - 1); }
   else { l[key].push(id); b.usesCount++; }
@@ -1060,11 +1081,12 @@ async function updateLog(fn) {
 const ACTIONS = {
   tab: el => { S.tab = el.dataset.tab; S.modal = null; render(); window.scrollTo(0, 0); },
   period: el => { S.period = el.dataset.v; render(); },
+  hairSec: el => { S.hairSec = el.dataset.v; render(); },
   toggle: (el, id) => toggleUse(id),
   skip: (el, id) => toggleSkip(id),
   allDone: async () => {
     const l = getLog(today()), ids = shelfLists(new Date().getDay()).main.map(b => b.id);
-    l[S.period + 'Skip'] = l[S.period + 'Skip'].filter(id => !ids.includes(id));
+    l[slot() + 'Skip'] = l[slot() + 'Skip'].filter(id => !ids.includes(id));
     await saveLog(l); render(); toast('Весь уход сделан');
   },
   openList: () => { S.openList = !S.openList; render(); },
@@ -1165,7 +1187,8 @@ const FORMS = {
         wishPrice: Number(f.get('wishPrice')) || null, wishNote: String(f.get('wishNote') || '').trim(),
       };
       if (p.frequency === 'cycle' && !p.scheduleDays.length) throw new Error('Выбери дни недели');
-      if (dest !== 'wish' && !tod.length) throw new Error('Выбери утро или вечер');
+      if (S.area === 'hair') p.timeOfDay = ['evening'];
+      else if (dest !== 'wish' && !tod.length) throw new Error('Выбери утро или вечер');
       await save('products', D.products, p);
       if (dest === 'wish') { S.modal = null; S.tab = 'wish'; render(); toast('Добавлено в вишлист'); return; }
     }
@@ -1189,7 +1212,7 @@ const FORMS = {
     const f = new FormData(form), p = prod(S.modal.productId), tod = f.getAll('tod');
     Object.assign(p, {
       name: String(f.get('name')).trim(), brand: String(f.get('brand') || '').trim(), category: f.get('category'),
-      frequency: f.get('frequency'), scheduleDays: f.getAll('days').map(Number), timeOfDay: tod.length ? tod : ['evening'],
+      frequency: f.get('frequency'), scheduleDays: f.getAll('days').map(Number), timeOfDay: p.area === 'hair' || !tod.length ? ['evening'] : tod,
       actives: f.getAll('actives'), keepInFridge: f.has('fridge'),
     });
     if (p.frequency === 'cycle' && !p.scheduleDays.length) throw new Error('Выбери дни недели');
@@ -1233,11 +1256,11 @@ const FORMS = {
   },
   async profile(form) {
     const f = new FormData(form), pr = { updated: today() };
-    for (const [key, , mode] of [...PROFILE[S.area], ...PROFILE.common]) pr[key] = mode === 'one' ? f.get(key) : f.getAll(key);
+    for (const [key, , mode] of [...PROFILE[S.area], ...commonOf(S.area)]) pr[key] = mode === 'one' ? f.get(key) : f.getAll(key);
     pr.allergies = String(f.get('allergies') || '').trim(); pr.meds = String(f.get('meds') || '').trim();
     await setSetting('profile_' + S.area, pr);
     await setSetting('age', Number(f.get('age')) || null);
-    await setSetting('cycle', { start: f.get('cycleStart') || null, len: Number(f.get('cycleLen')) || 28 });
+    if (f.has('cycleStart')) await setSetting('cycle', { start: f.get('cycleStart') || null, len: Number(f.get('cycleLen')) || 28 });
     S.modal = S.modal.back ? { type: S.modal.back } : null; render(); toast('Анкета сохранена');
   },
   async photo(form) {
