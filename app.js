@@ -29,6 +29,12 @@ const AREA_ACTIVES = {
   face: ['Ретинол', 'Ниацинамид', 'BHA', 'AHA', 'Витамин С', 'Пептиды', 'Керамиды', 'Гиалуроновая', 'Азелаиновая', 'Бензоил пероксид'],
   hair: ['Кератин', 'Протеины', 'Масла', 'Кофеин', 'Пептиды', 'Салициловая', 'Кетоконазол'],
 };
+const ACTIVE_WORDS = [['Ретинол', /retin|ретин/i], ['Ниацинамид', /niacin|ниацин/i], ['AHA', /\baha\b|glycol|гликол|lactic|молочн|mandel|миндальн/i],
+  ['BHA', /\bbha\b|salicyl|салицил/i], ['Салициловая', /salicyl|салицил/i], ['Витамин С', /vitamin\s*c\b|vit\.?\s*c\b|витамин\s*[сc]\b|ascorb|аскорб/i],
+  ['Бензоил пероксид', /benzoyl|бензоил/i], ['Азелаиновая', /azelai|азелаин/i], ['Керамиды', /ceramid|керамид/i], ['Пептиды', /peptid|пептид/i],
+  ['Гиалуроновая', /hyalur|гиалур/i], ['Кератин', /kerat|кератин/i], ['Протеины', /protein|протеин/i], ['Кофеин', /caffein|кофеин/i],
+  ['Кетоконазол', /ketocon|кетокон/i]];
+const detectActives = (text, area) => ACTIVE_WORDS.filter(([a, re]) => AREA_ACTIVES[area].includes(a) && re.test(text)).map(([a]) => a);
 const GADGET = 'Гаджеты';
 const FREQ = { daily: 'Каждый день', cycle: 'По дням недели', sos: 'Когда нужно' };
 // Еженедельная оценка: что могло беспокоить на этой неделе
@@ -133,16 +139,52 @@ const base = () => D.settings.baseCurrency;
 const toBase = (v, cur) => v / D.settings.rates[cur] * D.settings.rates[base()];
 const money = (v, cur) => (v == null || !isFinite(v)) ? '—' : `${fmtNum(v, v < 100 ? 2 : 0)} ${CUR[cur]}`;
 
+// Уход по расписанию считается сделанным сам; в логе хранятся только пропуски.
+const scheduledOn = (p, wd) => p.frequency === 'daily' || (p.frequency === 'cycle' && p.scheduleDays.includes(wd));
+function usesOf(b) {
+  const p = prod(b.productId);
+  if (!p || p.frequency === 'sos' || !b.openedDate) return b.usesCount || 0;
+  const end = b.closedDate || today(); let n = 0;
+  for (let d = parseD(b.openedDate); dstr(d) <= end; d.setDate(d.getDate() + 1)) {
+    if (!scheduledOn(p, d.getDay())) continue;
+    const l = D.logs[dstr(d)];
+    for (const t of p.timeOfDay) if (!l?.[t + 'Skip']?.includes(b.id)) n++;
+  }
+  return n;
+}
+// сколько раз в день в среднем по расписанию
+function usesPerDay(b) {
+  const p = prod(b.productId);
+  if (p.frequency === 'daily') return Math.max(1, p.timeOfDay.length);
+  if (p.frequency === 'cycle') return p.scheduleDays.length * Math.max(1, p.timeOfDay.length) / 7;
+  const days = b.openedDate ? Math.max(1, daysBetween(b.openedDate, b.closedDate || today())) : 0;
+  return days ? (b.usesCount || 0) / days : 0;
+}
+
+// Прогноз от расписания: сколько применений обычно в баночке этой категории и когда закончится
+function forecast(b) {
+  const p = prod(b.productId);
+  if (!p || isGadget(p) || !b.openedDate) return null;
+  const done = D.bottles.filter(x => x.status === 'empty' && x.openedDate && x.closedDate && prod(x.productId)?.category === p.category && usesOf(x) > 0);
+  if (!done.length) return null;
+  const vol = done.filter(x => x.volume);
+  const total = b.volume && vol.length ? b.volume / (vol.reduce((a, x) => a + x.volume / usesOf(x), 0) / vol.length)
+    : done.reduce((a, x) => a + usesOf(x), 0) / done.length;
+  const used = usesOf(b), per = usesPerDay(b);
+  return { total, used, frac: Math.min(1, used / total), end: per ? shiftDays(Math.round(Math.max(0, total - used) / per)) : null };
+}
+
 function bottleStats(b) {
-  const s = {};
-  s.cpu = b.usesCount && b.price ? b.price / b.usesCount : null;
+  const s = {}, uses = usesOf(b);
+  s.uses = uses;
+  s.cpu = uses && b.price ? b.price / uses : null;
   s.cpuBase = s.cpu != null ? toBase(s.cpu, b.currency) : null;
   s.days = b.openedDate ? daysBetween(b.openedDate, b.closedDate || today()) : null;
   const ends = [];
   if (b.openedDate && b.paoMonths && b.status !== 'stock') ends.push(addMonths(b.openedDate, b.paoMonths));
   if (b.expiryDate) ends.push(b.expiryDate);
   if (ends.length) { s.expires = ends.sort()[0]; s.left = daysBetween(today(), s.expires); }
-  if (b.usesCount && b.volume) s.perUse = b.volume / b.usesCount;
+  if (uses && b.volume) s.perUse = b.volume / uses;
   return s;
 }
 
@@ -179,7 +221,7 @@ async function setSetting(key, value) { D.settings[key] = value; await db.put('s
 
 function getLog(date) {
   const l = D.logs[date] || { date };
-  l.morningBottleIds ??= []; l.eveningBottleIds ??= []; l.contextTags ??= [];
+  l.morningBottleIds ??= []; l.eveningBottleIds ??= []; l.morningSkip ??= []; l.eveningSkip ??= []; l.contextTags ??= [];
   l.skinMetrics = { moisture: 3, pores: 3, reactive: false, note: '', ...l.skinMetrics };
   l.hairMetrics = { volume: 3, smooth: 3, scalp: 3, note: '', ...l.hairMetrics };
   return l;
@@ -284,7 +326,8 @@ const item = (p, right = '') => `${ico(p.category)}<span class="it"><b>${isGadge
 const meta = parts => `<div class="meta">${parts.filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div>`;
 const areaSwitch = () => `<div class="seg area">${Object.entries(AREAS).map(([v, t]) =>
   `<button data-act="area" data-v="${v}" class="${S.area === v ? 'on' : ''}">${v === 'face' ? '🙂' : '💇‍♀️'} ${t}</button>`).join('')}</div>`;
-const header = (title, subtitle, right = '') => `<header class="top"><div><h1>${title}</h1>${subtitle ? `<p class="sub">${subtitle}</p>` : ''}</div>${right}</header>`;
+const GEAR = '<button class="gear" data-act="settings" aria-label="Настройки">⚙️</button>';
+const header = (title, subtitle, right = GEAR) => `<header class="top"><div><h1>${title}</h1>${subtitle ? `<p class="sub">${subtitle}</p>` : ''}</div>${right}</header>`;
 const left = s => s.left == null ? '' : s.left < 0 ? '<b class="bad">⏳ истёк</b>' : `<span class="${s.left <= 30 ? 'warn' : ''}">⏳ ${s.left <= 60 ? dn(s.left) : Math.round(s.left / 30) + ' мес'}</span>`;
 const starPick = (act, val, key = '') => `<div class="starpick">${[1, 2, 3, 4, 5].map(n => `<button class="${val >= n ? 'on' : ''}" data-act="${act}" data-v="${n}" data-k="${esc(key)}" aria-label="${n} из 5">★</button>`).join('')}</div>`;
 // проблемы из анкеты → что оцениваем раз в неделю (5 звёзд = отлично)
@@ -298,9 +341,9 @@ const METRIC = {
 const metricsOf = area => (profile(area)?.concerns || []).filter(c => METRIC[c]);
 const iconBtn = (act, id, emoji, label, cls = '') => `<button class="btn sm ${cls}" data-act="${act}" data-id="${id}" aria-label="${label}">${emoji}${label ? ' ' + label : ''}</button>`;
 
-function useRow(b, on) {
+function useRow(b, on, act = 'toggle') {
   const p = prod(b.productId);
-  return `<button class="use ${on ? 'on' : ''}" data-act="toggle" data-id="${b.id}">${item(p)}<span class="check">${on ? ICON.check : ''}</span></button>`;
+  return `<div class="use ${on ? 'on' : 'off'}"><button class="use-open" data-act="card" data-id="${b.id}">${item(p)}</button><button class="use-tick" data-act="${act}" data-id="${b.id}" aria-label="${on ? 'Пропустила' : 'Сделала'}"><span class="check">${on ? ICON.check : ''}</span></button></div>`;
 }
 
 // ---------- 1. Полка ----------
@@ -328,7 +371,7 @@ function bottleCard(b) {
     <div class="actions">
       ${iconBtn('empty', b.id, '✓', 'Закончилось', 'primary')}
       ${iconBtn('rate', b.id, '⭐', '')}
-      ${iconBtn('edit', p.id, '✏️', '')}
+      ${iconBtn('edit', b.id, '✏️', '')}
       ${iconBtn('declutter', b.id, '🗑', '')}
     </div>
   </article>`;
@@ -337,10 +380,10 @@ function bottleCard(b) {
 function viewShelf() {
   const now = new Date(), wd = now.getDay(), face = S.area === 'face';
   const log = getLog(today());
-  const marked = log[S.period + 'BottleIds'];
+  const marked = log[S.period + 'BottleIds'], skip = log[S.period + 'Skip'];
   const { main, sos, open } = shelfLists(wd);
   const warn = hints([...new Set([...main.map(b => b.id), ...marked.filter(id => productOfBottle(id)?.area === S.area)])]);
-  const done = main.filter(b => marked.includes(b.id)).length;
+  const done = main.filter(b => !skip.includes(b.id)).length;
   const cyc = face ? cycleInfo() : null;
   const hasDemo = D.products.some(p => p.isDemo);
   return `
@@ -352,8 +395,12 @@ function viewShelf() {
     <button data-act="period" data-v="evening" class="${S.period === 'evening' ? 'on' : ''}">🌙 Вечер</button>
   </div>
   ${main.length ? `<div class="progress-line"><span>${done}/${main.length}</span><div class="progress"><i style="width:${done / main.length * 100}%"></i></div></div>` : ''}
-  ${main.map(b => useRow(b, marked.includes(b.id))).join('') || '<div class="empty">Пусто</div>'}
+  ${main.map(b => useRow(b, !skip.includes(b.id), 'skip')).join('') || '<div class="empty">Пусто</div>'}
+  ${main.length ? (done < main.length ? `<button class="btn block alldone" data-act="allDone">✓ Сделала весь уход</button>` : `<div class="alldone-ok">✓ Весь уход сделан</div>`) : ''}
   ${warn.map(w => `<div class="hint">💡 ${esc(w)}</div>`).join('')}
+  ${open.filter(b => !b.first && !isGadget(prod(b.productId)) && b.openedDate && daysBetween(b.openedDate, today()) <= 1).map(b =>
+    `<div class="card banner row"><span class="grow"><b>✨ Первое впечатление</b><span class="small">${esc(prod(b.productId).category)}</span></span><button class="btn sm primary" data-act="first" data-id="${b.id}">Оценить</button></div>`).join('')}
+  ${backupDue() ? `<div class="card banner row"><span class="grow"><b>💾 Копия данных</b></span><button class="btn sm primary" data-act="export">Сохранить</button><button class="btn sm ghost" data-act="backupLater" aria-label="Позже">✕</button></div>` : ''}
 
   ${sos.length ? `<h3>Специальный уход</h3>${sos.map(b => useRow(b, marked.includes(b.id))).join('')}` : ''}
   ${cyc ? `<div class="hint">🌙 <b>День ${cyc.day}</b> · ${cyc.name}. ${cyc.tip}</div>` : ''}
@@ -364,6 +411,9 @@ function viewShelf() {
   ${hasDemo ? `<div class="card banner soft row"><span class="grow small">Это примеры</span><button class="btn sm" data-act="clearDemo">Убрать</button></div>` : ''}
   <button class="btn primary fab" data-act="add" data-dest="active">＋</button>`;
 }
+
+// мягкое напоминание о копии раз в 2 недели
+const backupDue = () => { const st = D.settings, last = [st.lastBackup, st.backupSnooze, st.installedAt].filter(Boolean).sort().pop(); return last && daysBetween(last, today()) >= 14; };
 
 // Оценка раз в неделю: изменения кожи заметны за 2–4 недели, ежедневная оценка — шум и лишняя нагрузка.
 const lastWeekLog = area => Object.values(D.logs).filter(l => l.week?.[area]?.score).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -400,7 +450,7 @@ function viewStock() {
   ${list.map(({ b, s }) => { const p = prod(b.productId); return `<article class="card">
     <div class="row">${item(p)}</div>
     ${meta([b.price ? '💰 ' + money(b.price, b.currency) : '', left(s)])}
-    <div class="actions">${iconBtn('openStock', b.id, '✓', 'Открыла', 'primary')}${iconBtn('edit', p.id, '✏️', '')}${iconBtn('delBottle', b.id, '🗑', '')}</div>
+    <div class="actions">${iconBtn('openStock', b.id, '✓', 'Открыла', 'primary')}${iconBtn('edit', b.id, '✏️', '')}${iconBtn('delBottle', b.id, '🗑', '')}</div>
   </article>`; }).join('') || '<p class="empty">📦 Пусто</p>'}
   <button class="btn primary fab" data-act="add" data-dest="stock">＋</button>`;
 }
@@ -442,8 +492,9 @@ function viewArchive() {
     const p = prod(b.productId), s = bottleStats(b), r = b.rating;
     const perDay = s.days && b.price ? b.price / s.days : null;
     return `<article class="card">
-      <div class="row">${item(p, r ? `<span class="pill ${r.rebuy ? 'approved' : 'rejected'}">${r.rebuy ? '↻' : '✕'}</span>` : '')}</div>
+      <div class="row tap" data-act="card" data-id="${b.id}">${item(p, r ? `<span class="pill ${r.rebuy ? 'approved' : 'rejected'}">${r.rebuy ? '↻' : '✕'}</span>` : '')}</div>
       ${r ? `<div class="ratings"><span>✨ ${stars(r.effect)}</span><span>💰 ${stars(r.value)}</span></div>` : ''}
+      ${firstLine(b.first)}
       ${meta([s.days != null ? '⏱ ' + dn(s.days) : '', perDay ? money(perDay, b.currency) + '/день' : '', b.status === 'decluttered' ? '🗑 выброшено' : ''])}
       ${r?.note ? `<p class="muted small" style="margin-top:6px">${esc(r.note)}</p>` : ''}
       ${pairBlock(b)}
@@ -545,9 +596,10 @@ function lastingBlock(bs, bc) {
   <div class="card">${AREA_CATS[S.area].map(c => rows.find(r => r.c === c)).filter(Boolean).map(r => {
     let cur = '', note = `${r.n} шт`;
     if (r.open) {
-      const used = daysBetween(r.open.openedDate, today()), endD = shiftDays(r.avg - used);
-      cur = `<i class="cur" style="left:${Math.min(100, used / r.avg * 100) * r.avg / max}%"></i>`;
-      note = r.avg - used <= 14 ? `<span class="warn">закончится ~${fmtDate(endD)} · 🛍 пора купить</span>` : `закончится ~${fmtDate(endD)}`;
+      const used = daysBetween(r.open.openedDate, today()), f = forecast(r.open);
+      const endD = f?.end || shiftDays(r.avg - used), frac = f ? f.frac : Math.min(1, used / r.avg);
+      cur = `<i class="cur" style="left:${frac * 100 * r.avg / max}%"></i>`;
+      note = daysBetween(today(), endD) <= 14 ? `<span class="warn">закончится ~${fmtDate(endD)} · 🛍 пора купить</span>` : `закончится ~${fmtDate(endD)}`;
     }
     return `<div class="last">
       <div class="row">${ico(r.c)}<b class="grow">${esc(r.c)}</b><b>${len(r.avg)}</b></div>
@@ -559,15 +611,15 @@ function lastingBlock(bs, bc) {
 }
 
 function viewStats() {
-  const bc = base(), r = D.settings.rates, bs = areaBottles();
+  const bc = base(), bs = areaBottles();
   const active = bs.filter(b => b.status === 'active');
   let dayCost = 0;
   for (const b of active) {
     const p = prod(b.productId), s = bottleStats(b);
-    if (!p || ['rejected', 'wishlist'].includes(p.status) || s.cpuBase == null) continue;
-    const perWeek = p.frequency === 'daily' ? 7 * Math.max(1, p.timeOfDay.length) : p.frequency === 'cycle' ? p.scheduleDays.length * Math.max(1, p.timeOfDay.length)
-      : s.days ? b.usesCount / Math.max(1, s.days) * 7 : 0;
-    dayCost += s.cpuBase * perWeek / 7;
+    if (!p || ['rejected', 'wishlist'].includes(p.status) || !b.price || !b.openedDate) continue;
+    // без истории категории считаем, что баночки хватает минимум на 3 месяца
+    const per = usesPerDay(b), f = forecast(b), total = f ? f.total : Math.max(s.uses, per * 90);
+    if (total) dayCost += toBase(b.price, b.currency) / total * per;
   }
   const now = new Date(), months = [];
   for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ k: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, l: MONTHS[d.getMonth()], v: 0 }); }
@@ -585,7 +637,6 @@ function viewStats() {
   const unrated = map.filter(x => !x.r && x.b.status === 'active').length;
   const verdict = r => r.effect >= 4 && r.value >= 4 ? ['approved', '👍'] : r.effect <= 2 ? ['rejected', '👎'] : r.value <= 2 ? ['testing', '💸'] : ['archive', '🤷'];
   const photos = photosOf(S.area);
-  const pr = profile(S.area);
 
   return `
   ${areaSwitch()}
@@ -621,21 +672,6 @@ function viewStats() {
   ${timelineBlock(bs)}
   ${lastingBlock(bs, bc)}
 
-  <h3>Анкета</h3>
-  <div class="card row">${pr ? `<span class="grow small">${esc([...PROFILE[S.area], ...PROFILE.common].map(([k]) => pr[k]).flat().filter(Boolean).slice(0, 6).join(' · '))}</span>` : '<span class="grow muted small">Не заполнена</span>'}
-    <button class="btn sm" data-act="profile">✏️</button></div>
-
-  <h3>Курс</h3>
-  <div class="card">
-    <div class="rate">1 $ = <input type="number" inputmode="decimal" step="0.01" min="0.01" value="${r.THB}" data-chg="rate" data-cur="THB"> ฿</div>
-    <div class="rate">1 $ = <input type="number" inputmode="decimal" step="0.01" min="0.01" value="${r.RUB}" data-chg="rate" data-cur="RUB"> ₽</div>
-  </div>
-
-  <h3>Копия данных</h3>
-  <div class="card">
-    <div class="actions" style="margin-top:0"><button class="btn primary" data-act="export">💾 Сохранить</button><button class="btn" data-act="import">Восстановить</button></div>
-    <p class="muted small" style="margin-top:8px">Раз в неделю в «Файлы» → iCloud</p>
-  </div>
   <p class="disclaimer" style="margin-top:20px">Подсказки — не медицинский совет</p>`;
 }
 
@@ -659,7 +695,7 @@ function viewAdd() {
     ${dest === 'wish' ? `
     <label class="f">Примерная цена, ${CUR[base()]}<input name="wishPrice" type="number" inputmode="decimal" min="0" placeholder="0"></label>
     <label class="f">Зачем хочу<input name="wishNote" placeholder="Для чего, кто посоветовал"></label>` : `
-    <fieldset><legend>Активы</legend><div class="cbchips">${AREA_ACTIVES[S.area].map(a => cb('actives', a, a)).join('')}</div></fieldset>
+    <fieldset><legend>Активы</legend><div class="cbchips">${AREA_ACTIVES[S.area].map(a => cb('actives', a, a, (pre.actives || []).includes(a))).join('')}</div></fieldset>
     <label class="f">Другие активы (через запятую)<input name="activesExtra" placeholder="Центелла, скволан"></label>
     <label class="f">Как часто<select name="frequency">${options(Object.entries(FREQ), pre.frequency || 'daily')}</select></label>
     <fieldset><legend>Дни недели (для «по дням недели»)</legend><div class="cbchips">${WEEK.map(([v, t]) => cb('days', v, t)).join('')}</div></fieldset>
@@ -700,7 +736,25 @@ function viewAdd() {
 }
 
 function viewEdit() {
-  const p = prod(S.modal.productId);
+  const p = prod(S.modal.productId), b = S.modal.bottleId && bottle(S.modal.bottleId), g = isGadget(p);
+  const bf = !b ? '' : `<div class="section">
+      <div class="row2">
+        <label class="f">Цена<input name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${b.price || ''}"></label>
+        <label class="f">Валюта<select name="currency">${options(Object.keys(CUR).map(c => [c, `${c} ${CUR[c]}`]), b.currency || base())}</select></label>
+      </div>
+      ${g ? '' : `<div class="row2">
+        <label class="f">Объём<input name="volume" type="number" inputmode="decimal" step="0.1" min="0" value="${b.volume || ''}"></label>
+        <label class="f">Ед.<select name="unit">${options([['ml', 'мл'], ['g', 'г']], b.unit || 'ml')}</select></label>
+      </div>`}
+      <div class="row2">
+        <label class="f">Куплено<input name="boughtDate" type="date" value="${esc(b.boughtDate || '')}"></label>
+        ${b.status === 'stock' ? '<span></span>' : `<label class="f">Открыто<input name="openedDate" type="date" value="${esc(b.openedDate || '')}"></label>`}
+      </div>
+      ${g ? '' : `<div class="row2">
+        <label class="f">После вскрытия<select name="pao">${options([['3', '3 мес'], ['6', '6 мес'], ['9', '9 мес'], ['12', '12 мес'], ['18', '18 мес'], ['24', '24 мес'], ['', 'не указан']], b.paoMonths ?? '')}</select></label>
+        <label class="f">Годен до<input name="expiryDate" type="date" value="${esc(b.expiryDate || '')}"></label>
+      </div>`}
+    </div>`;
   return `${sheetHead('Изменить')}
   <form data-form="edit" class="form">
     <label class="f">Название<input name="name" required value="${esc(p.name)}"></label>
@@ -713,6 +767,7 @@ function viewEdit() {
     <fieldset><legend>Время</legend><div class="cbchips">${cb('tod', 'morning', '☀︎ Утро', p.timeOfDay.includes('morning'))}${cb('tod', 'evening', '☾ Вечер', p.timeOfDay.includes('evening'))}</div></fieldset>
     <fieldset><legend>Активы</legend><div class="cbchips">${[...new Set([...AREA_ACTIVES[p.area], ...p.actives])].map(a => cb('actives', a, a, p.actives.includes(a))).join('')}</div></fieldset>
     <label class="check-line"><input type="checkbox" name="fridge" ${p.keepInFridge ? 'checked' : ''}> Хранить в холодильнике</label>
+    ${bf}
     <button class="btn primary block" type="submit">Сохранить</button>
     <button class="btn ghost danger block" type="button" data-act="delProduct" data-id="${p.id}">🗑 Удалить совсем</button>
   </form>`;
@@ -766,6 +821,62 @@ function viewProfile() {
   </form>`;
 }
 
+const schedText = p => p.frequency === 'sos' ? 'когда нужно'
+  : `${p.timeOfDay.map(t => t === 'morning' ? '☀️' : '🌙').join('')} ${p.frequency === 'daily' ? 'каждый день' : WEEK.filter(([v]) => p.scheduleDays.includes(v)).map(([, t]) => t).join(' ')}`;
+const firstLine = f => f ? `<div class="ratings"><span>🧴 ${stars(f.texture)}</span><span>📦 ${stars(f.pack)}</span><span>${f.irritation ? '<b class="bad">⚠️ раздражение</b>' : '🙂 без раздражения'}</span></div>` : '';
+
+function viewCard() {
+  const b = bottle(S.modal.bottleId), p = prod(b.productId), s = bottleStats(b), r = b.rating, f = forecast(b), g = isGadget(p);
+  const active = b.status === 'active';
+  return `${sheetHead('')}
+  <div class="row card-head">${item(p)}</div>
+  ${meta([schedText(p), b.price ? '💰 ' + money(b.price, b.currency) : '', b.volume ? `${fmtNum(b.volume, 1)} ${UNIT[b.unit] || ''}` : '',
+    s.days != null ? '📅 ' + dn(s.days) : '', s.uses ? `🔁 ${s.uses} ${plural(s.uses, 'раз', 'раза', 'раз')}` : '', s.cpu ? money(s.cpu, b.currency) + '/раз' : '',
+    active && f?.end ? '🛍 ~' + fmtDate(f.end) : '', ['active', 'stock'].includes(b.status) ? left(s) : ''])}
+  ${p.actives.length ? `<div class="meta">${p.actives.map(a => `<span class="chip">${esc(a)}</span>`).join('')}</div>` : ''}
+  ${g ? '' : b.first ? `<h3>Первое впечатление</h3>${firstLine(b.first)}` : active ? `<button class="btn block" data-act="first" data-id="${b.id}" style="margin-top:14px">✨ Первое впечатление</button>` : ''}
+  ${r ? `<h3>Итог</h3><div class="ratings"><span>✨ ${stars(r.effect)}</span><span>💰 ${stars(r.value)}</span><span>${r.rebuy ? '↻ куплю снова' : '✕ не куплю'}</span></div>${r.note ? `<p class="muted small">${esc(r.note)}</p>` : ''}` : ''}
+  ${pairBlock(b)}
+  <div class="actions">
+    ${active ? iconBtn('empty', b.id, '✓', 'Закончилось', 'primary') : ''}
+    ${iconBtn('rate', b.id, '⭐', active || r ? '' : 'Оценить')}
+    ${iconBtn('editFromCard', b.id, '✏️', '')}
+    ${active ? iconBtn('declutter', b.id, '🗑', '') : ''}
+  </div>`;
+}
+
+function viewFirst() {
+  const b = bottle(S.modal.bottleId), p = prod(b.productId), f = b.first || {};
+  const row = (name, val) => `<div class="cbchips">${[1, 2, 3, 4, 5].map(n => cb(name, n, '★'.repeat(n), val === n, 'radio')).join('')}</div>`;
+  return `${sheetHead('Первое впечатление')}
+  <div class="row" style="margin-bottom:14px">${item(p)}</div>
+  <form data-form="first" class="form">
+    <fieldset><legend>🧴 Текстура</legend>${row('texture', f.texture ?? 4)}</fieldset>
+    <fieldset><legend>📦 Упаковка</legend>${row('pack', f.pack ?? 4)}</fieldset>
+    <fieldset><legend>Раздражение</legend><div class="cbchips">${cb('irr', 'no', '🙂 Нет', !f.irritation, 'radio')}${cb('irr', 'yes', '⚠️ Есть', !!f.irritation, 'radio')}</div></fieldset>
+    <label class="f">Заметка<input name="note" value="${esc(f.note || '')}"></label>
+    <button class="btn primary block" type="submit">Сохранить</button>
+  </form>`;
+}
+
+function viewSettings() {
+  const r = D.settings.rates, last = D.settings.lastBackup;
+  const prof = area => { const pr = profile(area); return `<div class="row set-row">${area === 'face' ? '🙂' : '💇‍♀️'}<span class="grow small">${pr ? esc([...PROFILE[area], ...PROFILE.common].map(([k]) => pr[k]).flat().filter(Boolean).slice(0, 5).join(' · ')) : '<span class="muted">Не заполнена</span>'}</span><button class="btn sm" data-act="profileOf" data-v="${area}">✏️</button></div>`; };
+  return `${sheetHead('Настройки')}
+  <h3>Анкета</h3>
+  <div class="card">${prof('face')}${prof('hair')}</div>
+  <h3>Копия данных</h3>
+  <div class="card">
+    <div class="actions" style="margin-top:0"><button class="btn primary" data-act="export">💾 Сохранить</button><button class="btn" data-act="import">Восстановить</button></div>
+    <p class="muted small" style="margin-top:8px">${last ? '✓ ' + fmtDate(last) : 'Ещё не было'}</p>
+  </div>
+  <h3>Курс</h3>
+  <div class="card">
+    <div class="rate">1 $ = <input type="number" inputmode="decimal" step="0.01" min="0.01" value="${r.THB}" data-chg="rate" data-cur="THB"> ฿</div>
+    <div class="rate">1 $ = <input type="number" inputmode="decimal" step="0.01" min="0.01" value="${r.RUB}" data-chg="rate" data-cur="RUB"> ₽</div>
+  </div>`;
+}
+
 function viewPhotoAdd() {
   const m = S.modal, b = m.bottleId && bottle(m.bottleId);
   if (b) return `${sheetHead('Фото «до»')}
@@ -787,7 +898,7 @@ function viewPhotoAdd() {
 }
 
 function viewModal() {
-  const views = { add: viewAdd, edit: viewEdit, verdict: viewVerdict, rate: viewRate, profile: viewProfile, photo: viewPhotoAdd };
+  const views = { add: viewAdd, edit: viewEdit, verdict: viewVerdict, rate: viewRate, profile: viewProfile, photo: viewPhotoAdd, settings: viewSettings, card: viewCard, first: viewFirst };
   return `<div class="backdrop" data-act="close"><div class="sheet" data-act="noop" role="dialog" aria-modal="true">${views[S.modal.type]()}</div></div>`;
 }
 
@@ -808,6 +919,7 @@ function parseQuick(text) {
   if (br) { pre.brand = br; const i = low.indexOf(br.toLowerCase()); s = s.slice(0, i) + ' ' + s.slice(i + br.length); }
   const cat = CAT_WORDS[S.area].find(([, re]) => re.test(text));
   if (cat) pre.category = cat[0];
+  pre.actives = detectActives(text, S.area);
   const name = s.replace(/\s+/g, ' ').trim();
   pre.name = name ? name[0].toUpperCase() + name.slice(1) : (cat ? cat[0] : '');
   return pre;
@@ -834,6 +946,12 @@ async function compress(file, maxW, quality) {
 
 // ---------- действия ----------
 function openModal(m) { S.modal = m; render(); }
+
+async function toggleSkip(id) {
+  const l = getLog(today()), key = S.period + 'Skip', i = l[key].indexOf(id);
+  i >= 0 ? l[key].splice(i, 1) : l[key].push(id);
+  await saveLog(l); render();
+}
 
 async function toggleUse(id) {
   const l = getLog(today()), key = S.period + 'BottleIds', b = bottle(id);
@@ -870,6 +988,12 @@ const ACTIONS = {
   tab: el => { S.tab = el.dataset.tab; S.modal = null; render(); window.scrollTo(0, 0); },
   period: el => { S.period = el.dataset.v; render(); },
   toggle: (el, id) => toggleUse(id),
+  skip: (el, id) => toggleSkip(id),
+  allDone: async () => {
+    const l = getLog(today()), ids = shelfLists(new Date().getDay()).main.map(b => b.id);
+    l[S.period + 'Skip'] = l[S.period + 'Skip'].filter(id => !ids.includes(id));
+    await saveLog(l); render(); toast('Весь уход сделан');
+  },
   openList: () => { S.openList = !S.openList; render(); },
   reactive: async () => { await updateLog(l => { l.skinMetrics.reactive = !l.skinMetrics.reactive; }); render(); },
   ctx: async el => {
@@ -884,7 +1008,11 @@ const ACTIONS = {
   bought: (el, id) => openModal({ type: 'add', mode: 'existing', productId: id, dest: 'active' }),
   verdict: (el, id) => openModal({ type: 'verdict', productId: id }),
   rate: (el, id) => openModal({ type: 'rate', bottleId: id }),
-  edit: (el, id) => openModal({ type: 'edit', productId: id }),
+  edit: (el, id) => openModal({ type: 'edit', bottleId: id, productId: bottle(id).productId }),
+  card: (el, id) => openModal({ type: 'card', bottleId: id }),
+  editFromCard: (el, id) => openModal({ type: 'edit', bottleId: id, productId: bottle(id).productId, back: 'card' }),
+  first: (el, id) => openModal({ type: 'first', bottleId: id }),
+  backupLater: async () => { await setSetting('backupSnooze', today()); render(); },
   parse: () => {
     const t = document.querySelector('[data-quick]').value.trim();
     if (!t) { toast('Напиши или надиктуй строку'); return; }
@@ -895,6 +1023,8 @@ const ACTIONS = {
   wmetric: async el => { await updateWeek(w => { w.metrics ??= {}; w.metrics[el.dataset.k] = Number(el.dataset.v); }); S.weekOpen = true; render(); },
   wissue: async el => { const t = el.dataset.v; await updateWeek(w => { w.issues ??= []; const i = w.issues.indexOf(t); i >= 0 ? w.issues.splice(i, 1) : w.issues.push(t); }); S.weekOpen = true; render(); },
   profile: () => openModal({ type: 'profile' }),
+  profileOf: el => { S.area = el.dataset.v; try { localStorage.setItem('area', S.area); } catch {} openModal({ type: 'profile', back: 'settings' }); },
+  settings: () => openModal({ type: 'settings' }),
   close: () => { S.modal = null; render(); },
   empty: (el, id) => closeBottle(id, 'empty'),
   declutter: (el, id) => closeBottle(id, 'decluttered'),
@@ -946,7 +1076,7 @@ const FORMS = {
       p = {
         ...PDEF, area: S.area,
         name: String(f.get('name')).trim(), brand: String(f.get('brand') || '').trim(), category: f.get('category'),
-        actives: [...new Set([...f.getAll('actives'), ...extra])],
+        actives: [...new Set([...f.getAll('actives'), ...extra, ...detectActives(String(f.get('name')) + ' ' + String(f.get('brand') || ''), S.area)])],
         frequency: f.get('frequency') || 'daily', scheduleDays: f.getAll('days').map(Number),
         timeOfDay: tod.length ? tod : ['morning', 'evening'],
         status: dest === 'wish' ? 'wishlist' : 'approved',
@@ -980,8 +1110,18 @@ const FORMS = {
       actives: f.getAll('actives'), keepInFridge: f.has('fridge'),
     });
     if (p.frequency === 'cycle' && !p.scheduleDays.length) throw new Error('Выбери дни недели');
+    const b = S.modal.bottleId && bottle(S.modal.bottleId);
+    if (b) {
+      const has = k => f.has(k);
+      b.price = Number(f.get('price')) || 0; b.currency = f.get('currency');
+      if (has('volume')) { b.volume = Number(f.get('volume')) || 0; b.unit = f.get('unit'); }
+      b.boughtDate = f.get('boughtDate') || null;
+      if (has('openedDate') && f.get('openedDate')) b.openedDate = f.get('openedDate');
+      if (has('pao')) { b.paoMonths = Number(f.get('pao')) || null; b.expiryDate = f.get('expiryDate') || null; }
+      await db.put('bottles', b);
+    }
     await save('products', D.products, p);
-    S.modal = null; render(); toast('Сохранено');
+    S.modal = S.modal.back ? { type: S.modal.back, bottleId: S.modal.bottleId } : null; render(); toast('Сохранено');
   },
   async verdict(form) {
     const f = new FormData(form), p = prod(S.modal.productId);
@@ -1001,6 +1141,12 @@ const FORMS = {
     if (p.status === 'testing') { p.status = b.rating.rebuy ? 'approved' : 'rejected'; await save('products', D.products, p); }
     S.modal = null; render(); toast('Оценка в архиве');
   },
+  async first(form) {
+    const f = new FormData(form), b = bottle(S.modal.bottleId);
+    b.first = { texture: Number(f.get('texture')), pack: Number(f.get('pack')), irritation: f.get('irr') === 'yes', note: String(f.get('note') || '').trim(), date: today() };
+    await db.put('bottles', b);
+    S.modal = null; render(); toast(b.first.irritation ? 'Записала раздражение' : 'Сохранено');
+  },
   async profile(form) {
     const f = new FormData(form), pr = { updated: today() };
     for (const [key, , mode] of [...PROFILE[S.area], ...PROFILE.common]) pr[key] = mode === 'one' ? f.get(key) : f.getAll(key);
@@ -1008,7 +1154,7 @@ const FORMS = {
     await setSetting('profile_' + S.area, pr);
     await setSetting('age', Number(f.get('age')) || null);
     await setSetting('cycle', { start: f.get('cycleStart') || null, len: Number(f.get('cycleLen')) || 28 });
-    S.modal = null; render(); toast('Анкета сохранена');
+    S.modal = S.modal.back ? { type: S.modal.back } : null; render(); toast('Анкета сохранена');
   },
   async photo(form) {
     const f = new FormData(form), file = f.get('file');
@@ -1031,13 +1177,13 @@ async function exportJson() {
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Копия Cosmetic Tracker' }); await setSetting('lastBackup', today()); return; }
+    try { await navigator.share({ files: [file], title: 'Копия Cosmetic Tracker' }); await setSetting('lastBackup', today()); render(); toast('Копия сохранена'); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  await setSetting('lastBackup', today());
+  await setSetting('lastBackup', today()); render(); toast('Копия сохранена');
 }
 
 async function importJson(file) {
@@ -1101,6 +1247,7 @@ document.addEventListener('change', e => {
 (async function init() {
   await load();
   if (!D.settings.seeded) await seed();
+  if (!D.settings.installedAt) await setSetting('installedAt', today());
   render();
   navigator.storage?.persist?.().catch(() => {});
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

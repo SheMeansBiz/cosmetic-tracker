@@ -17,7 +17,7 @@ function open() {
       d.createObjectStore('photoLogs', { keyPath: 'id', autoIncrement: true }).createIndex('date', 'date');
       d.createObjectStore('settings', { keyPath: 'key' });
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result); };
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
