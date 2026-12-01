@@ -308,3 +308,8 @@ h3 { color: var(--text); font-size: 13px; }
 .day.now { outline: 2px solid var(--text); outline-offset: 1px; }
 .day.off { border: 0; background: none; color: #C9C3BC; cursor: default; }
 .pick { display: block; width: 100%; box-sizing: border-box; margin-bottom: 14px; }
+.stage { margin-bottom: 6px; }
+.stage > b { display: block; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 10px 2px 6px; }
+.stage.missing .miss { width: 100%; text-align: left; background: transparent; border: 1px dashed var(--line); border-radius: var(--r); padding: 12px 14px; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; margin-bottom: 10px; }
+.progress-line .alldone { margin: 0; padding: 6px 12px; }
+.progress-line .alldone-ok { margin: 0; font-size: 15px; }

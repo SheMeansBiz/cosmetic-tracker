@@ -454,6 +454,28 @@ function bottleCard(b) {
   </article>`;
 }
 
+// Этапы ухода за лицом: порядок, категории, обязательность (m — утро, e — вечер)
+const STAGES = [
+  { t: '🫧 Очищение', cats: ['Очищение'], need: 'me' },
+  { t: '⚡ Гаджеты', cats: ['Гаджеты'] },
+  { t: '💧 Тонер и пилинги', cats: ['Пилинги', 'Тонер / эссенция'] },
+  { t: '🧪 Активы и маски', cats: ['Актив / сыворотка', 'Маски', 'Точечные'] },
+  { t: '🧴 Увлажнение', cats: ['Глаза', 'Увлажнение', 'Губы'], need: 'me' },
+  { t: '☀️ SPF', cats: ['SPF'], need: 'm' },
+];
+// гидрофильное масло / бальзам — первым в очищении
+const firstCleanse = p => /гидрофил|масл|oil|бальзам|balm/i.test(p.name) ? 0 : 1;
+function stageBlocks(main, skip) {
+  const per = S.period === 'morning' ? 'm' : 'e';
+  return STAGES.map(st => {
+    const list = main.filter(b => st.cats.includes(prod(b.productId).category))
+      .sort((a, b) => firstCleanse(prod(a.productId)) - firstCleanse(prod(b.productId)));
+    if (list.length) return `<div class="stage"><b>${st.t}</b>${list.map(b => useRow(b, !skip.includes(b.id), 'skip')).join('')}</div>`;
+    if (st.need?.includes(per)) return `<div class="stage missing"><b>${st.t}</b><button class="miss" data-act="add" data-dest="active" data-cat="${esc(st.cats[st.cats.length > 1 ? 1 : 0])}">Пропущен этап · ＋ добавить</button></div>`;
+    return '';
+  }).join('');
+}
+
 function viewShelf() {
   const now = new Date(), wd = now.getDay(), face = S.area === 'face';
   const log = getLog(today());
@@ -472,9 +494,8 @@ function viewShelf() {
     <button data-act="period" data-v="evening" class="${S.period === 'evening' ? 'on' : ''}">🌙 Вечер</button>`
     : Object.entries(HAIR_SECTIONS).map(([v, t]) => `<button data-act="hairSec" data-v="${v}" class="${S.hairSec === v ? 'on' : ''}">${t}</button>`).join('')}
   </div>
-  ${main.length ? `<div class="progress-line"><span>${done}/${main.length}</span><div class="progress"><i style="width:${done / main.length * 100}%"></i></div></div>` : ''}
-  ${main.map(b => useRow(b, !skip.includes(b.id), 'skip')).join('') || '<div class="empty">Пусто</div>'}
-  ${main.length ? (done < main.length ? `<button class="btn block alldone" data-act="allDone">✓ Сделала весь уход</button>` : `<div class="alldone-ok">✓ Весь уход сделан</div>`) : ''}
+  ${main.length ? `<div class="progress-line"><span>${done}/${main.length}</span><div class="progress"><i style="width:${done / main.length * 100}%"></i></div>${done < main.length ? `<button class="btn sm alldone" data-act="allDone">✓ Всё</button>` : '<span class="alldone-ok">✓</span>'}</div>` : ''}
+  ${face ? stageBlocks(main, skip) : main.map(b => useRow(b, !skip.includes(b.id), 'skip')).join('') || '<div class="empty">Пусто</div>'}
   ${warn.map(w => `<div class="hint">💡 ${esc(w)}</div>`).join('')}
   ${open.filter(b => !b.first && !isGadget(prod(b.productId)) && b.openedDate && daysBetween(b.openedDate, today()) <= 1).map(b =>
     `<div class="card banner row"><span class="grow"><b>✨ Первое впечатление</b><span class="small">${esc(prod(b.productId).category)}</span></span><button class="btn sm primary" data-act="first" data-id="${b.id}">Оценить</button></div>`).join('')}
@@ -482,10 +503,7 @@ function viewShelf() {
 
   ${sos.length ? `<h3>${face ? 'Специальный уход' : 'Когда нужно'}</h3>${sos.map(b => useRow(b, marked.includes(b.id))).join('')}` : ''}
   ${cyc ? `<div class="hint">🌙 <b>День ${cyc.day}</b> · ${cyc.name}. ${cyc.tip}</div>` : ''}
-  ${weeklyCard()}
-
-  ${open.length ? `<button class="collapse" data-act="openList"><span>Всё открытое · ${open.length}</span><span>${S.openList ? '▴' : '▾'}</span></button>
-    ${S.openList ? open.map(bottleCard).join('') : ''}` : ''}
+  ${weekDue() ? `<div class="card banner row"><span class="grow"><b>⭐ Как ${face ? 'кожа' : 'волосы'} за неделю</b></span><button class="btn sm primary" data-act="tab" data-tab="stats">Оценить</button></div>` : ''}
   ${hasDemo ? `<div class="card banner soft row"><span class="grow small">Это примеры</span><button class="btn sm" data-act="clearDemo">Убрать</button></div>` : ''}
   <button class="btn primary fab" data-act="add" data-dest="active">＋</button>`;
 }
@@ -495,6 +513,7 @@ const backupDue = () => { const st = D.settings, last = [st.lastBackup, st.backu
 
 // Оценка раз в неделю: изменения кожи заметны за 2–4 недели, ежедневная оценка — шум и лишняя нагрузка.
 const lastWeekLog = area => Object.values(D.logs).filter(l => l.week?.[area]?.score).sort((a, b) => b.date.localeCompare(a.date))[0];
+const weekDue = () => { const l = lastWeekLog(S.area); return !l || daysBetween(l.date, today()) >= 7; };
 function weeklyCard() {
   const area = S.area;
   const last = lastWeekLog(area), ago = last ? daysBetween(last.date, today()) : null;
@@ -524,6 +543,8 @@ function viewStock() {
   return `
   ${areaSwitch()}
   ${header('Запас', list.length ? `${list.length} шт · ${money(sum, base())}` : '')}
+  ${(() => { const open = shelfLists(new Date().getDay()).open; return open.length ? `<button class="collapse" data-act="openList"><span>Открыто сейчас · ${open.length}</span><span>${S.openList ? '▴' : '▾'}</span></button>
+    ${S.openList ? open.map(bottleCard).join('') : ''}` : ''; })()}
   ${exp.length ? `<div class="card soon">${exp.map(({ b, s }) => `<div class="rank"><span>${fullName(productOfBottle(b.id))}${b.status === 'active' ? ' <span class="muted small">открыто</span>' : ''}</span>${left(s)}</div>`).join('')}</div>` : ''}
   ${list.map(({ b, s }) => { const p = prod(b.productId); return `<article class="card">
     <div class="row">${item(p)}</div>
@@ -719,6 +740,7 @@ function viewStats() {
   return `
   ${areaSwitch()}
   ${header('Аналитика')}
+  ${weeklyCard()}
   <div class="seg">${Object.keys(CUR).map(c => `<button data-act="base" data-v="${c}" class="${bc === c ? 'on' : ''}">${CUR[c]}</button>`).join('')}</div>
 
   <div class="card money">
@@ -1097,7 +1119,7 @@ const ACTIONS = {
     render();
   },
   archCat: el => { S.archCat = el.dataset.v; render(); },
-  add: el => openModal({ type: 'add', mode: 'new', dest: el.dataset.dest || 'active' }),
+  add: el => openModal({ type: 'add', mode: 'new', dest: el.dataset.dest || 'active', pre: el.dataset.cat ? { category: el.dataset.cat } : {} }),
   addMode: el => { S.modal.mode = el.dataset.v; if (S.modal.mode === 'existing' && S.modal.dest === 'wish') S.modal.dest = 'active'; render(); },
   rebuy: (el, id) => openModal({ type: 'add', mode: 'existing', productId: id, dest: 'stock' }),
   bought: (el, id) => openModal({ type: 'add', mode: 'existing', productId: id, dest: 'active' }),
