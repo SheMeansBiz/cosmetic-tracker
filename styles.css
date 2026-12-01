@@ -328,3 +328,6 @@ svg.line .dt { fill: #fff; stroke: #5E8F7A; stroke-width: 2; vector-effect: non-
 .mini .mname { width: 96px; font-size: 13px; }
 .mini svg.line { flex: 1; height: 34px; margin: 0; }
 .mini .mtr { white-space: nowrap; font-size: 13px; }
+/* мини-линии в «Аналитике»: линия сжимается, оценка справа видна */
+.mini .mname { flex: 0 0 96px; }
+.mini svg.line { flex: 1 1 0; width: 0; min-width: 0; }
