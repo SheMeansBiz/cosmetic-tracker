@@ -43,6 +43,11 @@
   <div id="modal"></div>
   <div id="toast" role="status"></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <!-- Счётчик посещений GoatCounter: без cookies и личных данных. Отдельно считает запуски с главного экрана и из браузера -->
+  <script>
+    window.goatcounter = { path: p => ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) ? '/app' : '/browser') + p };
+  </script>
+  <script data-goatcounter="https://cosmetics.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
   <script type="module" src="app.js?v=14"></script>
 </body>
 </html>
