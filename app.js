@@ -1064,7 +1064,7 @@ function viewFirst() {
 }
 
 // Обратная связь: письмо с уже вписанной версией и устройством (сервера у приложения нет)
-const APP_VERSION = '14';
+const APP_VERSION = '17';
 const FEEDBACK_EMAIL = 'beautytd2022@gmail.com';
 function feedbackHref() {
   const ua = navigator.userAgent, dev = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'other';
@@ -1450,6 +1450,7 @@ async function importJson(file) {
 // ---------- рендер и события ----------
 const VIEWS = { shelf: viewShelf, stock: viewStock, wish: viewWish, archive: viewArchive, stats: viewStats };
 function render() {
+  document.body.classList.remove("fab-hidden");
   $('#main').innerHTML = VIEWS[S.tab]();
   const names = { shelf: T('Полка', 'Shelf'), stock: T('Запас', 'Stock'), wish: T('Вишлист', 'Wishlist'), archive: T('Архив', 'Archive'), stats: T('Аналитика', 'Insights') };
   document.querySelectorAll('.tab').forEach(t => { t.classList.toggle('on', t.dataset.tab === S.tab); t.querySelector('span').textContent = names[t.dataset.tab]; });
@@ -1520,3 +1521,15 @@ document.addEventListener('change', e => {
   navigator.storage?.persist?.().catch(() => {});
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 })().catch(fail);
+
+// Плюс прячется при прокрутке вниз и возвращается при прокрутке вверх или у конца страницы
+(() => {
+  let lastY = window.scrollY;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+    if (Math.abs(y - lastY) < 8 && !atEnd) return;
+    document.body.classList.toggle('fab-hidden', y > lastY && y > 60 && !atEnd);
+    lastY = y;
+  }, { passive: true });
+})();

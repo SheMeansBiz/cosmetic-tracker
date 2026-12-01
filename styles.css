@@ -331,3 +331,7 @@ svg.line .dt { fill: #fff; stroke: #5E8F7A; stroke-width: 2; vector-effect: non-
 /* мини-линии в «Аналитике»: линия сжимается, оценка справа видна */
 .mini .mname { flex: 0 0 96px; }
 .mini svg.line { flex: 1 1 0; width: 0; min-width: 0; }
+
+/* Плюс прячется при прокрутке вниз, чтобы не закрывать строки */
+.fab { transition: transform .25s ease, opacity .25s ease; }
+body.fab-hidden .fab { transform: translateY(140%); opacity: 0; pointer-events: none; }
