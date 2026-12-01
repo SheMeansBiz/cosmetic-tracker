@@ -103,7 +103,7 @@ const WEEK_ISSUES = {
 };
 const PSTATUS = { testing: 'В тесте', approved: 'Одобрено', rejected: 'Отсеяно', wishlist: 'Вишлист' };
 const DEST = { active: 'Открыла, пользуюсь', stock: 'В запас (не открыто)', wish: 'В вишлист', empty: 'Закончилось (в архив)' };
-const DEST_EN = { active: 'Opened, using it', stock: 'Backup (unopened)', wish: 'Wishlist', empty: 'Finished (to archive)' };
+const DEST_EN = { active: 'Opened, using it', stock: 'Stock (unopened)', wish: 'Wishlist', empty: 'Finished (to archive)' };
 const FREQ_EN = { daily: 'Every day', cycle: 'On set weekdays', sos: 'As needed' };
 const dests = () => isEn() ? DEST_EN : DEST;
 const freqs = () => isEn() ? FREQ_EN : FREQ;
@@ -572,7 +572,7 @@ function viewStock() {
   const exp = expiring();
   return `
   ${areaSwitch()}
-  ${header(T('Запас', 'Backup'), list.length ? `${pcs(list.length)} · ${money(sum, base())}` : '')}
+  ${header(T('Запас', 'Stock'), list.length ? `${pcs(list.length)} · ${money(sum, base())}` : '')}
   ${(() => { const open = shelfLists(new Date().getDay()).open; return open.length ? `<button class="collapse" data-act="openList"><span>${T('Открыто сейчас', 'Open now')} · ${open.length}</span><span>${S.openList ? '▴' : '▾'}</span></button>
     ${S.openList ? open.map(bottleCard).join('') : ''}` : ''; })()}
   ${exp.length ? `<div class="card soon">${exp.map(({ b, s }) => `<div class="rank"><span>${fullName(productOfBottle(b.id))}${b.status === 'active' ? ` <span class="muted small">${T('открыто', 'open')}</span>` : ''}</span>${left(s)}</div>`).join('')}</div>` : ''}
@@ -800,7 +800,7 @@ function viewStats() {
   <div class="card money">
     <small class="muted">💸 ${T('Уход в месяц', 'Care per month')}</small><b>${money(dayCost * 30, bc)}</b><span class="muted small">${money(dayCost, bc)} ${T('в день', 'a day')}</span>
   </div>
-  <div class="minis"><div class="card"><small class="muted">📦 ${T('В запасе', 'In backup')}</small><b>${money(stockSum, bc)}</b></div><div class="card"><small class="muted">🗑 ${T('Впустую', 'Wasted')}</small><b>${money(lost, bc)}</b></div></div>
+  <div class="minis"><div class="card"><small class="muted">📦 ${T('В запасе', 'In stock')}</small><b>${money(stockSum, bc)}</b></div><div class="card"><small class="muted">🗑 ${T('Впустую', 'Wasted')}</small><b>${money(lost, bc)}</b></div></div>
 
   <h3>${T('Что работает', 'What works')}</h3>
   <div class="card">
@@ -1065,7 +1065,7 @@ function viewFirst() {
 
 // Обратная связь: письмо с уже вписанной версией и устройством (сервера у приложения нет)
 const APP_VERSION = '14';
-const FEEDBACK_EMAIL = 'FEEDBACK_ADDRESS';
+const FEEDBACK_EMAIL = 'beautytd2022@gmail.com';
 function feedbackHref() {
   const ua = navigator.userAgent, dev = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'other';
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? T('с экрана «Домой»', 'home screen app') : T('в браузере', 'in browser');
@@ -1346,7 +1346,7 @@ const FORMS = {
     if (dest === 'empty') { S.tab = 'archive'; S.modal = isGadget(p) ? null : { type: 'rate', bottleId: nb.id }; render(); toast(T('Добавлено в архив', 'Added to archive')); return; }
     S.modal = dest === 'active' && !isGadget(p) ? { type: 'photo', bottleId: nb.id } : null;
     S.tab = dest === 'stock' ? 'stock' : 'shelf'; render();
-    toast(dest === 'stock' ? T('Добавлено в запас', 'Added to backup') : T('Добавлено на полку', 'Added to shelf'));
+    toast(dest === 'stock' ? T('Добавлено в запас', 'Added to stock') : T('Добавлено на полку', 'Added to shelf'));
   },
   async edit(form) {
     const f = new FormData(form), p = prod(S.modal.productId), tod = f.getAll('tod');
@@ -1451,7 +1451,7 @@ async function importJson(file) {
 const VIEWS = { shelf: viewShelf, stock: viewStock, wish: viewWish, archive: viewArchive, stats: viewStats };
 function render() {
   $('#main').innerHTML = VIEWS[S.tab]();
-  const names = { shelf: T('Полка', 'Shelf'), stock: T('Запас', 'Backup'), wish: T('Вишлист', 'Wishlist'), archive: T('Архив', 'Archive'), stats: T('Аналитика', 'Insights') };
+  const names = { shelf: T('Полка', 'Shelf'), stock: T('Запас', 'Stock'), wish: T('Вишлист', 'Wishlist'), archive: T('Архив', 'Archive'), stats: T('Аналитика', 'Insights') };
   document.querySelectorAll('.tab').forEach(t => { t.classList.toggle('on', t.dataset.tab === S.tab); t.querySelector('span').textContent = names[t.dataset.tab]; });
   const n = expiring().length, st = document.querySelector('.tab[data-tab=stock]');
   st.dataset.badge = n || ''; st.classList.toggle('badge', n > 0);
