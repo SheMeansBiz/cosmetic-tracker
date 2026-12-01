@@ -373,9 +373,7 @@ const lastWeekLog = area => Object.values(D.logs).filter(l => l.week?.[area]?.sc
 function weeklyCard() {
   const area = S.area, face = area === 'face';
   const last = lastWeekLog(area), ago = last ? daysBetween(last.date, today()) : null;
-  const photos = photosOf(area), lastPhoto = photos[photos.length - 1];
-  const photoDue = !lastPhoto || daysBetween(lastPhoto.date, today()) >= 28;
-  const photoLine = photoDue ? `<div class="hint"><span>📷</span><span>${lastPhoto ? 'Прошло 4 недели с последнего фото.' : 'Сделай первое фото, чтобы потом сравнить «до / после».'} <button class="linkbtn" data-act="addPhoto">Добавить фото</button></span></div>` : '';
+  const photoLine = '';
   if (ago != null && ago < 7 && !S.weekOpen) {
     return `<div class="weekdone"><span>✓ ${face ? 'Кожа' : 'Волосы'}: неделя оценена, ${stars(last.week[area].score)}</span><button class="linkbtn" data-act="weekOpen">изменить</button></div>${photoLine}`;
   }
@@ -433,6 +431,12 @@ function viewWish() {
 }
 
 // ---------- 4. Архив ----------
+function pairBlock(b) {
+  const a = bPhoto(b.id, 'before'), z = bPhoto(b.id, 'after');
+  if (!a && !z) return '';
+  const fig = (x, t) => x ? `<figure><img src="${x.imageWebpBase64}" alt="${t}"><span>${t} · ${fmtDate(x.date)}</span></figure>` : `<figure class="nophoto"><span>${t}: нет фото</span></figure>`;
+  return `<div class="pair">${fig(a, 'До')}${fig(z, 'После')}</div>`;
+}
 function viewArchive() {
   const all = areaBottles().filter(b => ['empty', 'decluttered'].includes(b.status))
     .sort((a, b) => (b.closedDate || '').localeCompare(a.closedDate || ''));
@@ -452,6 +456,7 @@ function viewArchive() {
       <div class="ratings"><span>Эффект ${stars(r?.effect)}</span><span>Цена/качество ${stars(r?.value)}</span></div>
       <div class="stats">${stat('Хватило на', s.days != null ? dn(s.days) : '—', true)}${stat('Цена', money(b.price, b.currency))}${stat('В день', money(perDay, b.currency))}${stat('Закончилось', fmtDate(b.closedDate))}</div>
       ${r?.note ? `<div class="verdict">${esc(r.note)}</div>` : ''}
+      ${pairBlock(b)}
       <div class="actions"><button class="btn sm ${r ? '' : 'primary'}" data-act="rate" data-id="${b.id}">${r ? 'Изменить оценку' : 'Оценить'}</button>
         ${!r || r.rebuy ? `<button class="btn sm" data-act="rebuy" data-id="${p.id}">Купить снова</button>` : ''}</div>
     </article>`;
@@ -468,6 +473,7 @@ const barChart = (items, fmt, has = true) => {
   return `<div class="bars">${items.map(x => `<div title="${esc(x.t || '')}${x.v ? ': ' + fmt(x.v) : ''}"><i class="${x.v && has ? 'has' : ''}" style="height:${x.v ? x.v / max * 100 : 2}%"></i><small>${x.l}</small></div>`).join('')}</div>`;
 };
 
+const bPhoto = (id, kind) => D.photos.find(x => x.bottleId === id && x.kind === kind);
 function photosOf(z) { return D.photos.filter(p => p.zone === z).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id); }
 
 function productsInPeriod(from, to) {
@@ -696,6 +702,7 @@ function viewRate() {
     <fieldset><legend>Цена / качество</legend>${row('value', r.value ?? 4)}</fieldset>
     <fieldset><legend>Куплю снова?</legend><div class="cbchips">${cb('rebuy', 'yes', 'Да', r.rebuy !== false, 'radio')}${cb('rebuy', 'no', 'Нет', r.rebuy === false, 'radio')}</div></fieldset>
     <label class="f">Заметка<input name="note" value="${esc(r.note || '')}" placeholder="Например: хватило на 4 месяца, поры меньше"></label>
+    ${b.status !== 'active' && !isGadget(p) && !bPhoto(b.id, 'after') ? `<label class="f">Фото «после»${bPhoto(b.id, 'before') ? ' — покажу рядом с «до»' : ''}<input name="after" type="file" accept="image/*"></label>` : ''}
     <button class="btn primary block" type="submit">Сохранить</button>
   </form>`;
 }
@@ -724,6 +731,16 @@ function viewProfile() {
 }
 
 function viewPhotoAdd() {
+  const m = S.modal, b = m.bottleId && bottle(m.bottleId);
+  if (b) return `${sheetHead('Фото «до»')}
+  <p class="muted" style="margin-bottom:6px">${esc(productOfBottle(b.id).name)}</p>
+  <p class="muted small" style="margin-bottom:12px">Сфоткай ${S.area === 'face' ? 'лицо' : 'волосы'} сейчас, в начале. Когда баночка закончится, я попрошу фото «после» и покажу их рядом.</p>
+  <form data-form="photo" class="form">
+    <label class="f">Фото<input type="file" name="file" accept="image/*" required></label>
+    <input type="hidden" name="date" value="${today()}">
+    <button class="btn primary block" type="submit">Сохранить</button>
+    <button class="btn ghost block" type="button" data-act="close" style="margin-top:8px">Пропустить</button>
+  </form>`;
   return `${sheetHead(`Фото · ${AREAS[S.area].toLowerCase()}`)}
   <form data-form="photo" class="form">
     <label class="f">Фото *<input type="file" name="file" accept="image/*" required></label>
@@ -847,7 +864,8 @@ const ACTIONS = {
   declutter: (el, id) => closeBottle(id, 'decluttered'),
   openStock: async (el, id) => {
     const b = bottle(id); b.status = 'active'; b.openedDate = today();
-    await db.put('bottles', b); render(); toast('Перенесено на полку');
+    await db.put('bottles', b); toast('Перенесено на полку');
+    openModal({ type: 'photo', bottleId: id });
   },
   delBottle: async (el, id) => {
     if (!confirm('Удалить эту баночку? Само средство останется.')) return;
@@ -904,7 +922,7 @@ const FORMS = {
       if (dest === 'wish') { S.modal = null; S.tab = 'wish'; render(); toast('Добавлено в вишлист'); return; }
     }
     const file = f.get('photo');
-    await save('bottles', D.bottles, {
+    const nb = await save('bottles', D.bottles, {
       productId: p.id, price: Number(f.get('price')) || 0, currency: f.get('currency'),
       volume: Number(f.get('volume')) || 0, unit: f.get('unit'),
       boughtDate: f.get('boughtDate') || today(),
@@ -914,7 +932,8 @@ const FORMS = {
       photoBase64: file && file.size ? await compress(file, 600, 0.75) : null,
     });
     if (p.status === 'wishlist') { p.status = 'testing'; await save('products', D.products, p); }
-    S.modal = null; S.tab = dest === 'stock' ? 'stock' : 'shelf'; render();
+    S.modal = dest === 'active' && !isGadget(p) ? { type: 'photo', bottleId: nb.id } : null;
+    S.tab = dest === 'stock' ? 'stock' : 'shelf'; render();
     toast(dest === 'stock' ? 'Добавлено в запас' : 'Добавлено на полку');
   },
   async edit(form) {
@@ -941,6 +960,8 @@ const FORMS = {
     const f = new FormData(form), b = bottle(S.modal.bottleId), p = prod(b.productId);
     b.rating = { effect: Number(f.get('effect')), value: Number(f.get('value')), rebuy: f.get('rebuy') === 'yes', note: String(f.get('note') || '').trim() };
     await db.put('bottles', b);
+    const after = f.get('after');
+    if (after && after.size) { toast('Сжимаю фото…'); await save('photoLogs', D.photos, { date: today(), zone: p.area, imageWebpBase64: await compress(after, 1080, 0.8), note: p.name, bottleId: b.id, kind: 'after' }); }
     if (p.status === 'testing') { p.status = b.rating.rebuy ? 'approved' : 'rejected'; await save('products', D.products, p); }
     S.modal = null; render(); toast('Оценка в архиве');
   },
@@ -957,7 +978,8 @@ const FORMS = {
     const f = new FormData(form), file = f.get('file');
     if (!file || !file.size) throw new Error('Выбери фото');
     toast('Сжимаю фото…');
-    await save('photoLogs', D.photos, { date: f.get('date') || today(), zone: S.area, imageWebpBase64: await compress(file, 1080, 0.8), note: String(f.get('note') || '').trim() });
+    await save('photoLogs', D.photos, { date: f.get('date') || today(), zone: S.area, imageWebpBase64: await compress(file, 1080, 0.8), note: String(f.get('note') || '').trim(),
+      ...(S.modal.bottleId ? { bottleId: S.modal.bottleId, kind: 'before' } : {}) });
     S.modal = null; S.cmp = { a: null, b: null }; render(); toast('Фото сохранено');
   },
 };
