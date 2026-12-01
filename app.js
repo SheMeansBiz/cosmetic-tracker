@@ -146,12 +146,31 @@ function usesOf(b) {
   if (!p || p.frequency === 'sos' || !b.openedDate) return b.usesCount || 0;
   const end = b.closedDate || today(); let n = 0;
   for (let d = parseD(b.openedDate); dstr(d) <= end; d.setDate(d.getDate() + 1)) {
-    if (!scheduledOn(p, d.getDay())) continue;
     const l = D.logs[dstr(d)];
+    if (!scheduledOn(p, d.getDay())) { if (l?.extra?.includes(b.id)) n++; continue; }
     for (const t of p.timeOfDay) if (!l?.[t + 'Skip']?.includes(b.id)) n++;
   }
   return n;
 }
+// пользовалась ли в этот день (для календаря в карточке)
+function usedOn(b, date) {
+  const p = prod(b.productId), l = D.logs[date];
+  if (p.frequency === 'sos') return !!(l?.morningBottleIds?.includes(b.id) || l?.eveningBottleIds?.includes(b.id));
+  if (!scheduledOn(p, parseD(date).getDay())) return !!l?.extra?.includes(b.id);
+  return p.timeOfDay.some(t => !l?.[t + 'Skip']?.includes(b.id));
+}
+async function toggleDay(b, date) {
+  const p = prod(b.productId), l = getLog(date), on = usedOn(b, date);
+  const flip = (arr, add) => { const i = arr.indexOf(b.id); if (add && i < 0) arr.push(b.id); if (!add && i >= 0) arr.splice(i, 1); };
+  if (p.frequency === 'sos') {
+    if (on) { for (const t of ['morning', 'evening']) if (l[t + 'BottleIds'].includes(b.id)) { flip(l[t + 'BottleIds'], false); b.usesCount = Math.max(0, (b.usesCount || 0) - 1); } }
+    else { flip(l[(p.timeOfDay[0] || 'evening') + 'BottleIds'], true); b.usesCount = (b.usesCount || 0) + 1; }
+    await db.put('bottles', b);
+  } else if (!scheduledOn(p, parseD(date).getDay())) { l.extra ??= []; flip(l.extra, !on); }
+  else for (const t of p.timeOfDay) flip(l[t + 'Skip'], on);
+  await saveLog(l);
+}
+
 // сколько раз в день в среднем по расписанию
 function usesPerDay(b) {
   const p = prod(b.productId);
@@ -825,6 +844,20 @@ const schedText = p => p.frequency === 'sos' ? 'когда нужно'
   : `${p.timeOfDay.map(t => t === 'morning' ? '☀️' : '🌙').join('')} ${p.frequency === 'daily' ? 'каждый день' : WEEK.filter(([v]) => p.scheduleDays.includes(v)).map(([, t]) => t).join(' ')}`;
 const firstLine = f => f ? `<div class="ratings"><span>🧴 ${stars(f.texture)}</span><span>📦 ${stars(f.pack)}</span><span>${f.irritation ? '<b class="bad">⚠️ раздражение</b>' : '🙂 без раздражения'}</span></div>` : '';
 
+// последние 5 недель: нажатие на день — пользовалась / нет
+function daysBlock(b) {
+  if (!b.openedDate) return '';
+  const end = b.closedDate || today(), monday = d => { const x = parseD(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+  const start = monday(end); start.setDate(start.getDate() - 28);
+  const cells = [];
+  for (let d = new Date(start); cells.length < 35; d.setDate(d.getDate() + 1)) {
+    const ds = dstr(d), off = ds < b.openedDate || ds > end;
+    cells.push(off ? `<span class="day off">${d.getDate()}</span>`
+      : `<button class="day ${usedOn(b, ds) ? 'on' : ''} ${ds === today() ? 'now' : ''}" data-act="day" data-id="${b.id}" data-v="${ds}">${d.getDate()}</button>`);
+  }
+  return `<h3>Дни</h3><div class="cal">${WEEK.map(([, t]) => `<small>${t}</small>`).join('')}${cells.join('')}</div>`;
+}
+
 function viewCard() {
   const b = bottle(S.modal.bottleId), p = prod(b.productId), s = bottleStats(b), r = b.rating, f = forecast(b), g = isGadget(p);
   const active = b.status === 'active';
@@ -836,6 +869,7 @@ function viewCard() {
   ${p.actives.length ? `<div class="meta">${p.actives.map(a => `<span class="chip">${esc(a)}</span>`).join('')}</div>` : ''}
   ${g ? '' : b.first ? `<h3>Первое впечатление</h3>${firstLine(b.first)}` : active ? `<button class="btn block" data-act="first" data-id="${b.id}" style="margin-top:14px">✨ Первое впечатление</button>` : ''}
   ${r ? `<h3>Итог</h3><div class="ratings"><span>✨ ${stars(r.effect)}</span><span>💰 ${stars(r.value)}</span><span>${r.rebuy ? '↻ куплю снова' : '✕ не куплю'}</span></div>${r.note ? `<p class="muted small">${esc(r.note)}</p>` : ''}` : ''}
+  ${daysBlock(b)}
   ${pairBlock(b)}
   <div class="actions">
     ${active ? iconBtn('empty', b.id, '✓', 'Закончилось', 'primary') : ''}
@@ -1010,6 +1044,7 @@ const ACTIONS = {
   rate: (el, id) => openModal({ type: 'rate', bottleId: id }),
   edit: (el, id) => openModal({ type: 'edit', bottleId: id, productId: bottle(id).productId }),
   card: (el, id) => openModal({ type: 'card', bottleId: id }),
+  day: async (el, id) => { await toggleDay(bottle(id), el.dataset.v); render(); },
   editFromCard: (el, id) => openModal({ type: 'edit', bottleId: id, productId: bottle(id).productId, back: 'card' }),
   first: (el, id) => openModal({ type: 'first', bottleId: id }),
   backupLater: async () => { await setSetting('backupSnooze', today()); render(); },

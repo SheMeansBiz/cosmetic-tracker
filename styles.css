@@ -301,3 +301,9 @@ h3 { color: var(--text); font-size: 13px; }
 .banner .grow .small { display: block; color: var(--muted); }
 .banner.row .btn { margin-top: 0; }
 .use-tick .check { width: 28px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal small { text-align: center; font-size: 11px; color: var(--muted); }
+.day { aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 13px; color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.day.on { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 600; }
+.day.now { outline: 2px solid var(--text); outline-offset: 1px; }
+.day.off { border: 0; background: none; color: #C9C3BC; cursor: default; }
