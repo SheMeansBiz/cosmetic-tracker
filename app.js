@@ -1,5 +1,5 @@
 import { db, STORES } from './db.js';
-import { T, tr, trProfile, fromEn, isEn, getLang, setLang, deviceLang } from './i18n.js?v=13';
+import { T, tr, trProfile, fromEn, isEn, getLang, setLang, deviceLang } from './i18n.js?v=14';
 
 // ---------- справочники ----------
 const AREAS = { face: 'Лицо', hair: 'Волосы' };
@@ -1063,6 +1063,18 @@ function viewFirst() {
   </form>`;
 }
 
+// Обратная связь: письмо с уже вписанной версией и устройством (сервера у приложения нет)
+const APP_VERSION = '14';
+const FEEDBACK_EMAIL = 'FEEDBACK_ADDRESS';
+function feedbackHref() {
+  const ua = navigator.userAgent, dev = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'other';
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? T('с экрана «Домой»', 'home screen app') : T('в браузере', 'in browser');
+  const subject = T('Cosmetic Tracker — отзыв', 'Cosmetic Tracker — feedback');
+  const body = T('Что случилось или что хочется улучшить:\n\n\nЧто делала перед этим:\n\n\n', 'What went wrong or what could be better:\n\n\nWhat you did right before:\n\n\n')
+    + `---\n${T('Версия', 'Version')}: ${APP_VERSION} · ${dev} · ${standalone} · ${getLang()} · ${today()}`;
+  return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 function viewSettings() {
   const r = D.settings.rates, last = D.settings.lastBackup;
   const prof = area => { const pr = profile(area); return `<div class="row set-row">${area === 'face' ? '🙂' : '💇‍♀️'}<span class="grow small">${pr ? esc([...PROFILE[area], ...commonOf(area)].map(([k]) => pr[k]).flat().filter(Boolean).slice(0, 5).map(trProfile).join(' · ')) : `<span class="muted">${T('Не заполнена', 'Not filled in')}</span>`}</span><button class="btn sm" data-act="profileOf" data-v="${area}">✏️</button></div>`; };
@@ -1075,6 +1087,11 @@ function viewSettings() {
   <div class="card">
     <div class="actions" style="margin-top:0"><button class="btn primary" data-act="export">💾 ${T('Сохранить', 'Save')}</button><button class="btn" data-act="import">${T('Восстановить', 'Restore')}</button></div>
     <p class="muted small" style="margin-top:8px">${last ? '✓ ' + fmtDate(last) : T('Ещё не было', 'Not yet')}</p>
+  </div>
+  <h3>${T('Обратная связь', 'Feedback')}</h3>
+  <div class="card">
+    <p class="muted small" style="margin-bottom:10px">${T('Что-то не работает, неудобно или чего-то не хватает? Напиши — читаю всё.', 'Something broken, awkward or missing? Tell me — I read everything.')}</p>
+    <a class="btn primary block" href="${feedbackHref()}">✉️ ${T('Написать, что не так', 'Send feedback')}</a>
   </div>
   <h3>${T('Курс', 'Exchange rates')}</h3>
   <div class="card">
