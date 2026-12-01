@@ -388,8 +388,8 @@ function bottleCard(b) {
     <div class="row">${item(p)}</div>
     ${meta([b.price ? '💰 ' + money(b.price, b.currency) : '', s.days != null ? '📅 ' + dn(s.days) : '', left(s), r ? '✨ ' + stars(r.effect) : ''])}
     <div class="actions">
-      ${iconBtn('empty', b.id, '✓', 'Закончилось', 'primary')}
-      ${iconBtn('rate', b.id, '⭐', '')}
+      ${isGadget(p) ? '' : iconBtn('empty', b.id, '✓', 'Закончилось', 'primary')}
+      ${isGadget(p) ? '' : iconBtn('rate', b.id, '⭐', '')}
       ${iconBtn('edit', b.id, '✏️', '')}
       ${iconBtn('declutter', b.id, '🗑', '')}
     </div>
@@ -517,7 +517,7 @@ function viewArchive() {
       ${meta([s.days != null ? '⏱ ' + dn(s.days) : '', perDay ? money(perDay, b.currency) + '/день' : '', b.status === 'decluttered' ? '🗑 выброшено' : ''])}
       ${r?.note ? `<p class="muted small" style="margin-top:6px">${esc(r.note)}</p>` : ''}
       ${pairBlock(b)}
-      <div class="actions">${iconBtn('rate', b.id, '⭐', r ? '' : 'Оценить', r ? '' : 'primary')}${!r || r.rebuy ? iconBtn('rebuy', p.id, '↻', 'Купить') : ''}</div>
+      <div class="actions">${isGadget(p) ? '' : iconBtn('rate', b.id, '⭐', r ? '' : 'Оценить', r ? '' : 'primary')}${!isGadget(p) && (!r || r.rebuy) ? iconBtn('rebuy', p.id, '↻', 'Купить') : ''}${iconBtn('restore', b.id, '↩', 'На полку', isGadget(p) ? 'primary' : '')}</div>
     </article>`;
   }).join('') || '<p class="empty">🗄 Пусто</p>'}`;
 }
@@ -872,8 +872,9 @@ function viewCard() {
   ${daysBlock(b)}
   ${pairBlock(b)}
   <div class="actions">
-    ${active ? iconBtn('empty', b.id, '✓', 'Закончилось', 'primary') : ''}
-    ${iconBtn('rate', b.id, '⭐', active || r ? '' : 'Оценить')}
+    ${active && !g ? iconBtn('empty', b.id, '✓', 'Закончилось', 'primary') : ''}
+    ${g ? '' : iconBtn('rate', b.id, '⭐', active || r ? '' : 'Оценить')}
+    ${['empty', 'decluttered'].includes(b.status) ? iconBtn('restore', b.id, '↩', 'На полку') : ''}
     ${iconBtn('editFromCard', b.id, '✏️', '')}
     ${active ? iconBtn('declutter', b.id, '🗑', '') : ''}
   </div>`;
@@ -1062,7 +1063,14 @@ const ACTIONS = {
   settings: () => openModal({ type: 'settings' }),
   close: () => { S.modal = null; render(); },
   empty: (el, id) => closeBottle(id, 'empty'),
-  declutter: (el, id) => closeBottle(id, 'decluttered'),
+  declutter: async (el, id) => {
+    if (isGadget(productOfBottle(id))) { const b = bottle(id); b.status = 'decluttered'; b.closedDate = today(); await db.put('bottles', b); render(); toast('Убрано в архив'); return; }
+    closeBottle(id, 'decluttered');
+  },
+  restore: async (el, id) => {
+    const b = bottle(id); b.status = 'active'; b.closedDate = null;
+    await db.put('bottles', b); S.modal = null; render(); toast('Снова на полке');
+  },
   openStock: async (el, id) => {
     const b = bottle(id); b.status = 'active'; b.openedDate = today();
     await db.put('bottles', b); toast('Перенесено на полку');
