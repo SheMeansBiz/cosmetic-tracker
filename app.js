@@ -449,7 +449,8 @@ function bottleCard(b) {
       ${isGadget(p) ? '' : iconBtn('empty', b.id, '✓', 'Закончилось', 'primary')}
       ${isGadget(p) ? '' : iconBtn('rate', b.id, '⭐', '')}
       ${iconBtn('edit', b.id, '✏️', '')}
-      ${iconBtn('declutter', b.id, '🗑', '')}
+      ${iconBtn('declutter', b.id, '🗄', '')}
+      ${iconBtn('delBottle', b.id, '🗑', '')}
     </div>
   </article>`;
 }
@@ -549,7 +550,7 @@ function viewStock() {
   ${list.map(({ b, s }) => { const p = prod(b.productId); return `<article class="card">
     <div class="row">${item(p)}</div>
     ${meta([b.price ? '💰 ' + money(b.price, b.currency) : '', left(s)])}
-    <div class="actions">${iconBtn('openStock', b.id, '✓', 'Открыла', 'primary')}${iconBtn('edit', b.id, '✏️', '')}${iconBtn('delBottle', b.id, '🗑', '')}</div>
+    <div class="actions">${iconBtn('openStock', b.id, '✓', 'Открыла', 'primary')}${iconBtn('prices', p.id, '🔎', '')}${iconBtn('edit', b.id, '✏️', '')}${iconBtn('delBottle', b.id, '🗑', '')}</div>
   </article>`; }).join('') || '<p class="empty">📦 Пусто</p>'}
   <button class="btn primary fab" data-act="add" data-dest="stock">＋</button>`;
 }
@@ -564,7 +565,7 @@ function viewWish() {
   ${list.map(p => `<article class="card">
     <div class="row">${item(p, p.wishPrice ? `<b class="price">${money(Number(p.wishPrice), base())}</b>` : '')}</div>
     ${p.wishNote ? `<p class="muted small" style="margin-top:8px">${esc(p.wishNote)}</p>` : ''}
-    <div class="actions">${iconBtn('bought', p.id, '🛍', 'Купила', 'primary')}${iconBtn('delProduct', p.id, '🗑', '')}</div>
+    <div class="actions">${iconBtn('bought', p.id, '🛍', 'Купила', 'primary')}${iconBtn('prices', p.id, '🔎', 'Цены')}${iconBtn('delProduct', p.id, '🗑', '')}</div>
   </article>`).join('') || '<p class="empty">🤍 Пусто</p>'}
   <button class="btn primary fab" data-act="add" data-dest="wish">＋</button>`;
 }
@@ -597,7 +598,7 @@ function viewArchive() {
       ${meta([s.days != null ? '⏱ ' + dn(s.days) : '', perDay ? money(perDay, b.currency) + '/день' : '', b.status === 'decluttered' ? '🗑 выброшено' : ''])}
       ${r?.note ? `<p class="muted small" style="margin-top:6px">${esc(r.note)}</p>` : ''}
       ${pairBlock(b)}
-      <div class="actions">${isGadget(p) ? '' : iconBtn('rate', b.id, '⭐', r ? '' : 'Оценить', r ? '' : 'primary')}${!isGadget(p) && (!r || r.rebuy) ? iconBtn('rebuy', p.id, '↻', 'Купить') : ''}${iconBtn('restore', b.id, '↩', 'На полку', isGadget(p) ? 'primary' : '')}</div>
+      <div class="actions">${isGadget(p) ? '' : iconBtn('rate', b.id, '⭐', r ? '' : 'Оценить', r ? '' : 'primary')}${!isGadget(p) && (!r || r.rebuy) ? iconBtn('rebuy', p.id, '↻', 'Купить') : ''}${!isGadget(p) && (!r || r.rebuy) ? iconBtn('prices', p.id, '🔎', '') : ''}${iconBtn('restore', b.id, '↩', isGadget(p) ? 'На полку' : '', isGadget(p) ? 'primary' : '')}${iconBtn('delBottle', b.id, '🗑', '')}</div>
     </article>`;
   }).join('') || '<p class="empty">🗄 Пусто</p>'}`;
 }
@@ -885,6 +886,25 @@ function viewVerdict() {
   </form>`;
 }
 
+// Поиск цен: открываем магазины с готовым запросом «бренд + название»
+const SHOPS = [
+  ['Google Покупки', q => `https://www.google.com/search?tbm=shop&q=${q}`],
+  ['Shopee', q => `https://shopee.co.th/search?keyword=${q}`],
+  ['Lazada', q => `https://www.lazada.co.th/catalog/?q=${q}`],
+  ['iHerb', q => `https://www.iherb.com/search?kw=${q}`],
+  ['Ozon', q => `https://www.ozon.ru/search/?text=${q}`],
+  ['Золотое Яблоко', q => `https://goldapple.ru/catalogsearch/result?q=${q}`],
+];
+function viewPrices() {
+  const p = prod(S.modal.productId), q = encodeURIComponent(`${p.brand} ${p.name}`.trim());
+  const paid = D.bottles.filter(b => b.productId === p.id && b.price).map(b => money(b.price, b.currency));
+  return `${sheetHead('Где купить')}
+  <p class="muted" style="margin-bottom:14px">${fullName(p)}${paid.length ? `<br><span class="small">Ты платила: ${paid.join(', ')}</span>` : ''}</p>
+  <div class="shops">${SHOPS.map(([t, u]) => `<a class="btn block" href="${u(q)}" target="_blank" rel="noopener">${t} ↗</a>`).join('')}</div>`;
+}
+const PACKS = ['Пипетка', 'Помпа-дозатор', 'Airless-флакон', 'Баночка', 'Туба', 'Спрей', 'Флакон с отверстием', 'Пенка-дозатор', 'Стик', 'Роллер', 'Ампулы / саше'];
+const TEXTURES = ['Вода', 'Гель', 'Эмульсия', 'Сыворотка', 'Крем', 'Плотный крем', 'Масло', 'Бальзам', 'Пенка', 'Мусс'];
+
 function viewRate() {
   const b = bottle(S.modal.bottleId), p = prod(b.productId), r = b.rating || {};
   const row = (name, val) => `<div class="cbchips">${[1, 2, 3, 4, 5].map(n => cb(name, n, '★'.repeat(n), val === n, 'radio')).join('')}</div>`;
@@ -893,7 +913,12 @@ function viewRate() {
   <form data-form="rate" class="form">
     <fieldset><legend>Эффект</legend>${row('effect', r.effect ?? 4)}</fieldset>
     <fieldset><legend>Цена / качество</legend>${row('value', r.value ?? 4)}</fieldset>
+    <fieldset><legend>Текстура (нравится?)</legend>${row('texture', r.texture ?? b.first?.texture ?? 0)}</fieldset>
+    <fieldset><legend>Какая текстура</legend><div class="cbchips">${TEXTURES.map(t => cb('textureType', t, t, r.textureType === t, 'radio')).join('')}</div></fieldset>
+    <fieldset><legend>Удобство упаковки</legend>${row('pack', r.pack ?? b.first?.pack ?? 0)}</fieldset>
+    <fieldset><legend>Упаковка</legend><div class="cbchips">${PACKS.map(t => cb('packType', t, t, r.packType === t, 'radio')).join('')}</div></fieldset>
     <fieldset><legend>Куплю снова?</legend><div class="cbchips">${cb('rebuy', 'yes', 'Да', r.rebuy !== false, 'radio')}${cb('rebuy', 'no', 'Нет', r.rebuy === false, 'radio')}</div></fieldset>
+    ${b.status !== 'active' ? `<label class="f">Закончилось<input name="closedDate" type="date" value="${esc(b.closedDate || today())}"></label>` : ''}
     <label class="f">Заметка<input name="note" value="${esc(r.note || '')}" placeholder="Например: хватило на 4 месяца, поры меньше"></label>
     ${b.status !== 'active' && !isGadget(p) && !bPhoto(b.id, 'after') ? `<label class="f">Фото «после»${bPhoto(b.id, 'before') ? ' — покажу рядом с «до»' : ''}<input name="after" type="file" accept="image/*"></label>` : ''}
     <button class="btn primary block" type="submit">Сохранить</button>
@@ -949,7 +974,7 @@ function viewCard() {
     active && f?.end ? '🛍 ~' + fmtDate(f.end) : '', ['active', 'stock'].includes(b.status) ? left(s) : ''])}
   ${p.actives.length ? `<div class="meta">${p.actives.map(a => `<span class="chip">${esc(a)}</span>`).join('')}</div>` : ''}
   ${g ? '' : b.first ? `<h3>Первое впечатление</h3>${firstLine(b.first)}` : active ? `<button class="btn block" data-act="first" data-id="${b.id}" style="margin-top:14px">✨ Первое впечатление</button>` : ''}
-  ${r ? `<h3>Итог</h3><div class="ratings"><span>✨ ${stars(r.effect)}</span><span>💰 ${stars(r.value)}</span><span>${r.rebuy ? '↻ куплю снова' : '✕ не куплю'}</span></div>${r.note ? `<p class="muted small">${esc(r.note)}</p>` : ''}` : ''}
+  ${r ? `<h3>Итог</h3><div class="ratings"><span>✨ ${stars(r.effect)}</span><span>💰 ${stars(r.value)}</span><span>${r.rebuy ? '↻ куплю снова' : '✕ не куплю'}</span></div>${r.texture || r.pack || r.textureType || r.packType ? `<div class="ratings">${r.texture ? `<span>🧴 ${stars(r.texture)}</span>` : ''}${r.pack ? `<span>📦 ${stars(r.pack)}</span>` : ''}${[r.textureType, r.packType].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}${r.note ? `<p class="muted small">${esc(r.note)}</p>` : ''}` : ''}
   ${daysBlock(b)}
   ${pairBlock(b)}
   <div class="actions">
@@ -957,7 +982,9 @@ function viewCard() {
     ${g ? '' : iconBtn('rate', b.id, '⭐', active || r ? '' : 'Оценить')}
     ${['empty', 'decluttered'].includes(b.status) ? iconBtn('restore', b.id, '↩', 'На полку') : ''}
     ${iconBtn('editFromCard', b.id, '✏️', '')}
-    ${active ? iconBtn('declutter', b.id, '🗑', '') : ''}
+    ${g ? '' : iconBtn('prices', p.id, '🔎', '')}
+    ${active ? iconBtn('declutter', b.id, '🗄', '') : ''}
+    ${iconBtn('delBottle', b.id, '🗑', '')}
   </div>`;
 }
 
@@ -1014,7 +1041,7 @@ function viewPhotoAdd() {
 }
 
 function viewModal() {
-  const views = { add: viewAdd, edit: viewEdit, verdict: viewVerdict, rate: viewRate, profile: viewProfile, photo: viewPhotoAdd, settings: viewSettings, card: viewCard, first: viewFirst };
+  const views = { add: viewAdd, edit: viewEdit, verdict: viewVerdict, rate: viewRate, profile: viewProfile, photo: viewPhotoAdd, settings: viewSettings, card: viewCard, first: viewFirst, prices: viewPrices };
   return `<div class="backdrop" data-act="close"><div class="sheet" data-act="noop" role="dialog" aria-modal="true">${views[S.modal.type]()}</div></div>`;
 }
 
@@ -1125,6 +1152,7 @@ const ACTIONS = {
   bought: (el, id) => openModal({ type: 'add', mode: 'existing', productId: id, dest: 'active' }),
   verdict: (el, id) => openModal({ type: 'verdict', productId: id }),
   rate: (el, id) => openModal({ type: 'rate', bottleId: id }),
+  prices: (el, id) => openModal({ type: 'prices', productId: id }),
   edit: (el, id) => openModal({ type: 'edit', bottleId: id, productId: bottle(id).productId }),
   card: (el, id) => openModal({ type: 'card', bottleId: id }),
   day: async (el, id) => { await toggleDay(bottle(id), el.dataset.v); render(); },
@@ -1159,8 +1187,11 @@ const ACTIONS = {
     openModal({ type: 'photo', bottleId: id });
   },
   delBottle: async (el, id) => {
-    if (!confirm('Удалить эту баночку? Само средство останется.')) return;
-    await db.del('bottles', id); D.bottles = D.bottles.filter(b => b.id !== id); render();
+    if (!confirm('Удалить совсем? Вернуть будет нельзя.\n(Если просто закончилось — лучше «В архив».)')) return;
+    const pid = bottle(id)?.productId;
+    await db.del('bottles', id); D.bottles = D.bottles.filter(b => b.id !== id);
+    if (pid && !D.bottles.some(b => b.productId === pid)) { await db.del('products', pid); D.products = D.products.filter(p => p.id !== pid); }
+    S.modal = null; render(); toast('Удалено');
   },
   delProduct: async (el, id) => {
     if (!confirm('Удалить средство?')) return;
@@ -1263,7 +1294,9 @@ const FORMS = {
   },
   async rate(form) {
     const f = new FormData(form), b = bottle(S.modal.bottleId), p = prod(b.productId);
-    b.rating = { effect: Number(f.get('effect')), value: Number(f.get('value')), rebuy: f.get('rebuy') === 'yes', note: String(f.get('note') || '').trim() };
+    b.rating = { effect: Number(f.get('effect')), value: Number(f.get('value')), rebuy: f.get('rebuy') === 'yes', note: String(f.get('note') || '').trim(),
+      texture: Number(f.get('texture')) || null, pack: Number(f.get('pack')) || null, textureType: f.get('textureType') || null, packType: f.get('packType') || null };
+    if (f.get('closedDate')) b.closedDate = f.get('closedDate');
     await db.put('bottles', b);
     const after = f.get('after');
     if (after && after.size) { toast('Сжимаю фото…'); await save('photoLogs', D.photos, { date: today(), zone: p.area, imageWebpBase64: await compress(after, 1080, 0.8), note: p.name, bottleId: b.id, kind: 'after' }); }
