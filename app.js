@@ -23,12 +23,50 @@ const BRANDS = ['The Ordinary', 'COSRX', 'Beauty of Joseon', 'La Roche-Posay', '
   'Anua', 'Round Lab', 'Isntree', 'Skin1004', 'Torriden', 'Purito', 'Dr. Jart+', 'Laneige', 'Innisfree', 'Missha', 'Etude', 'Paula\'s Choice',
   'The Inkey List', 'Drunk Elephant', 'Clinique', 'Kiehl\'s', 'Estée Lauder', 'Lancôme', 'Shiseido', 'Sulwhasoo', 'Glow Recipe', 'Medik8',
   'Olaplex', 'Kérastase', 'L\'Oréal', 'Moroccanoil', 'Davines', 'Redken', 'Estel', 'Matrix', 'Aveda', 'Garnier', 'Nivea', 'Cetaphil', 'Eucerin',
-  'Mizon', 'Holika Holika', 'Pyunkang Yul', 'Mixsoon', 'Haruharu', 'Axis-Y', 'FOREO', 'Dyson', 'Neutrogena', 'Smith\'s', 'Snail White', 'Mistine'];
+  'Mizon', 'Holika Holika', 'Pyunkang Yul', 'Mixsoon', 'Haruharu', 'Axis-Y', 'FOREO', 'Dyson', 'Neutrogena', 'Smith\'s', 'Snail White', 'Mistine',
+  // уход: Корея / Япония
+  'Abib', 'Aestura', 'Banila Co', 'Benton', 'Beplain', 'Biodance', 'By Wishtrend', 'Celimax', 'Dr. Ceuracle', 'Dr.G', 'Elizavecca', 'Goodal',
+  'Heimish', 'I\'m From', 'Illiyoon', 'iUNIK', 'Jumiso', 'Ma:nyo', 'Medicube', 'Numbuzin', 'Nacific', 'Neogen', 'One Thing', 'Rovectin',
+  'Skinfood', 'Sioris', 'SNP', 'Tirtir', 'Tocobo', 'VT Cosmetics', 'Wellage', 'Hada Labo', 'Biore', 'Anessa', 'Senka', 'Curél', 'Melano CC',
+  'Kose', 'DHC', 'Tatcha', 'SK-II', 'Shu Uemura', 'Kanebo', 'Muji',
+  // уход: Европа / США
+  'Avène', 'Uriage', 'A-Derma', 'Ducray', 'Klorane', 'SVR', 'Noreva', 'Filorga', 'Caudalie', 'Nuxe', 'Embryolisse', 'Esthederm', 'Sisley',
+  'Clarins', 'Dior', 'Chanel', 'Guerlain', 'La Mer', 'Erborian', 'Bioré', 'First Aid Beauty', 'Glossier', 'Tatcha', 'Sunday Riley',
+  'Summer Fridays', 'Supergoop!', 'Dermalogica', 'Murad', 'SkinCeuticals', 'Obagi', 'Zo Skin Health', 'Peter Thomas Roth', 'Origins',
+  'Mario Badescu', 'Fresh', 'Youth To The People', 'Krave Beauty', 'Byoma', 'Naturium', 'Good Molecules', 'Versed', 'Bubble', 'The Body Shop',
+  'Bioderma', 'Aveeno', 'Vanicream', 'Weleda', 'Dr. Hauschka', 'Payot', 'Darphin', 'Ren', 'Pixi', 'Elemis', 'Medik8', 'Allies of Skin',
+  'Typology', 'Revolution Skincare', 'Garnier', 'Mixa', 'Biotherm',
+  // Россия / СНГ
+  'Natura Siberica', 'Librederm', 'Art&Fact', 'Geltek', 'Teana', 'Levrana', 'Mi&Ko', 'Organic Shop', 'Чистая линия', 'Чёрный жемчуг',
+  'Бархатные ручки', 'Planeta Organica', 'Botavikos', 'Kosmoteros', 'Holy Land', 'Christina', 'Janssen', 'Medical Collagene 3D', 'Icon Skin',
+  'Likato', 'Mixit', 'Belita', 'Витэкс', 'Ollin', 'Concept', 'Kapous',
+  // волосы
+  'Wella', 'Schwarzkopf', 'Pantene', 'Head & Shoulders', 'Elseve', 'Tresemmé', 'Dove', 'Garnier Fructis', 'Joico', 'Paul Mitchell',
+  'Kevin Murphy', 'Oribe', 'Bumble and bumble', 'K18', 'Living Proof', 'Ouai', 'Briogeo', 'Amika', 'Philip Kingsley', 'Christophe Robin',
+  'Alterna', 'Pureology', 'L\'Oréal Professionnel', 'Lebel', 'Milbon', 'Shiseido Professional', 'Tsubaki', 'Ichikami', 'Lador', 'Masil',
+  'Mise en Scène', 'Ryo', 'Daeng Gi Meo Ri', 'GHD', 'Babyliss', 'Tangle Teezer', 'Mason Pearson', 'Nioxin', 'Vichy Dercos', 'Alerana',
+  'Selencin', 'Nizoral', 'Sebozol', 'Batiste', 'Got2b', 'Taft', 'Syoss', 'Gliss',
+  // гаджеты
+  'NuFace', 'CurrentBody', 'Omnilux', 'Ziip', 'Dermaflash', 'Gezatone', 'Xiaomi', 'Philips', 'Panasonic'];
 const AREA_DEFAULT_CAT = { face: 'Актив / сыворотка', hair: 'Маска' };
 const AREA_ACTIVES = {
   face: ['Ретинол', 'Ниацинамид', 'BHA', 'AHA', 'Витамин С', 'Пептиды', 'Керамиды', 'Гиалуроновая', 'Азелаиновая', 'Бензоил пероксид'],
   hair: ['Кератин', 'Протеины', 'Масла', 'Кофеин', 'Пептиды', 'Салициловая', 'Кетоконазол'],
 };
+const ACTIVES_MORE = {
+  face: ['Центелла', 'Скволан', 'Пантенол', 'Аллантоин', 'Мадекассосид', 'Муцин улитки', 'Ферменты', 'PHA', 'Глюконолактон', 'Мочевина',
+    'Транексамовая', 'Арбутин', 'Койевая', 'Бакучиол', 'Ретинальдегид', 'Адапален', 'Третиноин', 'Гранактив ретиноид', 'Цинк', 'Сера',
+    'Чайное дерево', 'Прополис', 'Пробиотики', 'Коллаген', 'Экзосомы', 'PDRN', 'Медь-пептиды', 'Витамин E', 'Феруловая', 'Глутатион',
+    'Бета-глюкан', 'Глицерин', 'Ацетил-гексапептид', 'Минеральные фильтры', 'Химические фильтры', 'Рис', 'Зелёный чай', 'Солодка'],
+  hair: ['Аргановое масло', 'Силиконы', 'Пантенол', 'Аминокислоты', 'Коллаген', 'Биотин', 'Гиалуроновая', 'Церамиды', 'Бондинг (K18 / Olaplex)',
+    'Миноксидил', 'Цинк пиритион', 'Климбазол', 'Сульфаты', 'Бессульфатный', 'Термозащита', 'Розмарин', 'Перец', 'Никотиновая кислота', 'Уксус'],
+};
+const activesAll = area => [...new Set([...AREA_ACTIVES[area], ...ACTIVES_MORE[area]])];
+const activeChip = (a, on = true) => `<label><input type="checkbox" name="actives" value="${esc(a)}" ${on ? 'checked' : ''}><span>${esc(a)}</span></label>`;
+const activesPicker = (area, picked) => `<fieldset><legend>Активы</legend>
+    <div class="cbchips" data-picked>${picked.map(a => activeChip(a)).join('')}</div>
+    <input class="pick" data-chg="addActive" list="activesList" placeholder="＋ выбери из списка или впиши свой" autocomplete="off">
+    <datalist id="activesList">${activesAll(area).map(a => `<option value="${esc(a)}">`).join('')}</datalist></fieldset>`;
 const ACTIVE_WORDS = [['Ретинол', /retin|ретин/i], ['Ниацинамид', /niacin|ниацин/i], ['AHA', /\baha\b|glycol|гликол|lactic|молочн|mandel|миндальн/i],
   ['BHA', /\bbha\b|salicyl|салицил/i], ['Салициловая', /salicyl|салицил/i], ['Витамин С', /vitamin\s*c\b|vit\.?\s*c\b|витамин\s*[сc]\b|ascorb|аскорб/i],
   ['Бензоил пероксид', /benzoyl|бензоил/i], ['Азелаиновая', /azelai|азелаин/i], ['Керамиды', /ceramid|керамид/i], ['Пептиды', /peptid|пептид/i],
@@ -43,7 +81,7 @@ const WEEK_ISSUES = {
   hair: ['Выпадение', 'Жирные корни', 'Пушение', 'Ломкость', 'Перхоть / зуд'],
 };
 const PSTATUS = { testing: 'В тесте', approved: 'Одобрено', rejected: 'Отсеяно', wishlist: 'Вишлист' };
-const DEST = { active: 'Открыла, пользуюсь', stock: 'В запас (не открыто)', wish: 'В вишлист' };
+const DEST = { active: 'Открыла, пользуюсь', stock: 'В запас (не открыто)', wish: 'В вишлист', empty: 'Закончилось (в архив)' };
 const REJECT_TAGS = ['комедогенно', 'сушит', 'раздражение', 'скатывается', 'утяжеляет волосы', 'нет эффекта'];
 const CONTEXT_TAGS = ['жара/влажность', 'недосып', 'стресс', 'месячные', 'перелёт', 'сцена/грим'];
 const CUR = { USD: '$', THB: '฿', RUB: '₽' };
@@ -705,7 +743,7 @@ function viewAdd() {
   const m = S.modal, ex = m.mode === 'existing', dest = m.dest || 'active', pre = m.pre || {};
   const destRow = `<div class="cbchips">${Object.entries(DEST).filter(([v]) => !ex || v !== 'wish').map(([v, t]) => `<label><input type="radio" name="dest" value="${v}" ${v === dest ? 'checked' : ''} data-chg="dest"><span>${t}</span></label>`).join('')}</div>`;
   const productFields = `
-    <label class="f">Название *<input name="name" required placeholder="Например, Niacinamide 10%" value="${esc(pre.name || '')}"></label>
+    <label class="f">Название *<input name="name" required data-chg="nameDetect" placeholder="Например, Niacinamide 10%" value="${esc(pre.name || '')}"></label>
     <div class="row2">
       <label class="f">Бренд<input name="brand" list="brandList" placeholder="The Ordinary" value="${esc(pre.brand || '')}"></label>
       <label class="f">Категория<select name="category">${options(pairs(AREA_CATS[S.area]), pre.category || AREA_DEFAULT_CAT[S.area])}</select></label>
@@ -714,11 +752,10 @@ function viewAdd() {
     ${dest === 'wish' ? `
     <label class="f">Примерная цена, ${CUR[base()]}<input name="wishPrice" type="number" inputmode="decimal" min="0" placeholder="0"></label>
     <label class="f">Зачем хочу<input name="wishNote" placeholder="Для чего, кто посоветовал"></label>` : `
-    <fieldset><legend>Активы</legend><div class="cbchips">${AREA_ACTIVES[S.area].map(a => cb('actives', a, a, (pre.actives || []).includes(a))).join('')}</div></fieldset>
-    <label class="f">Другие активы (через запятую)<input name="activesExtra" placeholder="Центелла, скволан"></label>
+    ${activesPicker(S.area, pre.actives || [])}
     <label class="f">Как часто<select name="frequency">${options(Object.entries(FREQ), pre.frequency || 'daily')}</select></label>
     <fieldset><legend>Дни недели (для «по дням недели»)</legend><div class="cbchips">${WEEK.map(([v, t]) => cb('days', v, t)).join('')}</div></fieldset>
-    <fieldset><legend>Время</legend><div class="cbchips">${cb('tod', 'morning', '☀︎ Утро', true)}${cb('tod', 'evening', '☾ Вечер', true)}</div></fieldset>
+    <fieldset><legend>Время</legend><div class="cbchips">${cb('tod', 'morning', '☀︎ Утро', (pre.timeOfDay || []).includes('morning'))}${cb('tod', 'evening', '☾ Вечер', (pre.timeOfDay || []).includes('evening'))}</div></fieldset>
     <label class="check-line"><input type="checkbox" name="fridge"> Хранить в холодильнике</label>`}`;
   const own = D.products.filter(p => p.area === S.area && p.status !== 'rejected');
   const quick = ex ? '' : `<div class="quick"><input data-quick placeholder="Одной строкой: COSRX пенка 390 бат 150 мл" value="${esc(m.quickText || '')}"><button type="button" class="btn sm primary" data-act="parse">Заполнить</button></div>
@@ -727,7 +764,6 @@ function viewAdd() {
   ${own.length ? `<div class="seg">
     <button type="button" data-act="addMode" data-v="new" class="${!ex ? 'on' : ''}">Новое средство</button>
     <button type="button" data-act="addMode" data-v="existing" class="${ex ? 'on' : ''}">Уже было</button></div>` : ''}
-  ${quick}
   <form data-form="add" class="form">
     <fieldset><legend>Куда</legend>${destRow}</fieldset>
     ${ex ? `<label class="f">Средство<select name="productId">${options(own.sort((a, b) => a.name.localeCompare(b.name)).map(p => [p.id, `${p.brand ? p.brand + ' — ' : ''}${p.name}`]), m.productId)}</select></label>` : productFields}
@@ -742,8 +778,9 @@ function viewAdd() {
       </div>
       <div class="row2">
         <label class="f">Куплено<input name="boughtDate" type="date" value="${today()}"></label>
-        ${dest === 'active' ? `<label class="f">Открыто<input name="openedDate" type="date" value="${today()}"></label>` : '<span></span>'}
+        ${dest !== 'stock' ? `<label class="f">Открыто<input name="openedDate" type="date" value="${today()}"></label>` : '<span></span>'}
       </div>
+      ${dest === 'empty' ? `<div class="row2"><label class="f">Закончилось<input name="closedDate" type="date" value="${today()}"></label><span></span></div>` : ''}
       <div class="row2">
         <label class="f">После вскрытия (12M)<select name="pao">${options([['3', '3 мес'], ['6', '6 мес'], ['9', '9 мес'], ['12', '12 мес'], ['18', '18 мес'], ['24', '24 мес'], ['', 'не указан']], '12')}</select></label>
         <label class="f">Годен до<input name="expiryDate" type="date"></label>
@@ -769,6 +806,7 @@ function viewEdit() {
         <label class="f">Куплено<input name="boughtDate" type="date" value="${esc(b.boughtDate || '')}"></label>
         ${b.status === 'stock' ? '<span></span>' : `<label class="f">Открыто<input name="openedDate" type="date" value="${esc(b.openedDate || '')}"></label>`}
       </div>
+      ${['empty', 'decluttered'].includes(b.status) ? `<div class="row2"><label class="f">Закончилось<input name="closedDate" type="date" value="${esc(b.closedDate || '')}"></label><span></span></div>` : ''}
       ${g ? '' : `<div class="row2">
         <label class="f">После вскрытия<select name="pao">${options([['3', '3 мес'], ['6', '6 мес'], ['9', '9 мес'], ['12', '12 мес'], ['18', '18 мес'], ['24', '24 мес'], ['', 'не указан']], b.paoMonths ?? '')}</select></label>
         <label class="f">Годен до<input name="expiryDate" type="date" value="${esc(b.expiryDate || '')}"></label>
@@ -784,7 +822,7 @@ function viewEdit() {
     <label class="f">Как часто<select name="frequency">${options(Object.entries(FREQ), p.frequency)}</select></label>
     <fieldset><legend>Дни недели (для «по дням недели»)</legend><div class="cbchips">${WEEK.map(([v, t]) => cb('days', v, t, p.scheduleDays.includes(v))).join('')}</div></fieldset>
     <fieldset><legend>Время</legend><div class="cbchips">${cb('tod', 'morning', '☀︎ Утро', p.timeOfDay.includes('morning'))}${cb('tod', 'evening', '☾ Вечер', p.timeOfDay.includes('evening'))}</div></fieldset>
-    <fieldset><legend>Активы</legend><div class="cbchips">${[...new Set([...AREA_ACTIVES[p.area], ...p.actives])].map(a => cb('actives', a, a, p.actives.includes(a))).join('')}</div></fieldset>
+    ${activesPicker(p.area, p.actives)}
     <label class="check-line"><input type="checkbox" name="fridge" ${p.keepInFridge ? 'checked' : ''}> Хранить в холодильнике</label>
     ${bf}
     <button class="btn primary block" type="submit">Сохранить</button>
@@ -1121,12 +1159,13 @@ const FORMS = {
         name: String(f.get('name')).trim(), brand: String(f.get('brand') || '').trim(), category: f.get('category'),
         actives: [...new Set([...f.getAll('actives'), ...extra, ...detectActives(String(f.get('name')) + ' ' + String(f.get('brand') || ''), S.area)])],
         frequency: f.get('frequency') || 'daily', scheduleDays: f.getAll('days').map(Number),
-        timeOfDay: tod.length ? tod : ['morning', 'evening'],
+        timeOfDay: tod,
         status: dest === 'wish' ? 'wishlist' : 'approved',
         keepInFridge: f.has('fridge'), createdAt: today(),
         wishPrice: Number(f.get('wishPrice')) || null, wishNote: String(f.get('wishNote') || '').trim(),
       };
       if (p.frequency === 'cycle' && !p.scheduleDays.length) throw new Error('Выбери дни недели');
+      if (dest !== 'wish' && !tod.length) throw new Error('Выбери утро или вечер');
       await save('products', D.products, p);
       if (dest === 'wish') { S.modal = null; S.tab = 'wish'; render(); toast('Добавлено в вишлист'); return; }
     }
@@ -1135,12 +1174,13 @@ const FORMS = {
       productId: p.id, price: Number(f.get('price')) || 0, currency: f.get('currency'),
       volume: Number(f.get('volume')) || 0, unit: f.get('unit'),
       boughtDate: f.get('boughtDate') || today(),
-      openedDate: dest === 'active' ? (f.get('openedDate') || today()) : null,
+      openedDate: dest !== 'stock' ? (f.get('openedDate') || today()) : null,
       paoMonths: Number(f.get('pao')) || null, expiryDate: f.get('expiryDate') || null,
-      usesCount: 0, status: dest, closedDate: null,
+      usesCount: 0, status: dest, closedDate: dest === 'empty' ? (f.get('closedDate') || today()) : null,
       photoBase64: file && file.size ? await compress(file, 600, 0.75) : null,
     });
     if (p.status === 'wishlist') { p.status = 'testing'; await save('products', D.products, p); }
+    if (dest === 'empty') { S.tab = 'archive'; S.modal = isGadget(p) ? null : { type: 'rate', bottleId: nb.id }; render(); toast('Добавлено в архив'); return; }
     S.modal = dest === 'active' && !isGadget(p) ? { type: 'photo', bottleId: nb.id } : null;
     S.tab = dest === 'stock' ? 'stock' : 'shelf'; render();
     toast(dest === 'stock' ? 'Добавлено в запас' : 'Добавлено на полку');
@@ -1160,6 +1200,7 @@ const FORMS = {
       if (has('volume')) { b.volume = Number(f.get('volume')) || 0; b.unit = f.get('unit'); }
       b.boughtDate = f.get('boughtDate') || null;
       if (has('openedDate') && f.get('openedDate')) b.openedDate = f.get('openedDate');
+      if (has('closedDate') && f.get('closedDate')) b.closedDate = f.get('closedDate');
       if (has('pao')) { b.paoMonths = Number(f.get('pao')) || null; b.expiryDate = f.get('expiryDate') || null; }
       await db.put('bottles', b);
     }
@@ -1266,6 +1307,10 @@ document.addEventListener('submit', e => {
   FORMS[form.dataset.form](form).catch(err => { if (btn) btn.disabled = false; fail(err); });
 });
 
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches?.('.pick')) { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); }
+});
+
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.inp === 'split') el.closest('.split').style.setProperty('--pos', el.value + '%');
@@ -1277,6 +1322,14 @@ document.addEventListener('change', e => {
   const job = (async () => {
     if (el.id === 'importFile') { const f = el.files[0]; el.value = ''; if (f) await importJson(f); return; }
     if (k === 'dest') { const q = document.querySelector('[data-quick]'); if (q) S.modal.quickText = q.value; S.modal.dest = el.value; render(); }
+    if (k === 'addActive' || k === 'nameDetect') {
+      const box = el.form?.querySelector('[data-picked]'); if (!box) return;
+      const have = [...box.querySelectorAll('input')].map(i => i.value.toLowerCase());
+      const add = k === 'addActive' ? [el.value.trim()].filter(Boolean) : detectActives(el.value, S.area);
+      for (const a of add) if (!have.includes(a.toLowerCase())) box.insertAdjacentHTML('beforeend', activeChip(a));
+      if (k === 'addActive') el.value = '';
+      return;
+    }
     if (k === 'wnote') { await updateWeek(w => { w.note = el.value; }); toast('Сохранено'); }
     if (k === 'metric') { await updateLog(l => { l[el.dataset.group === 'skin' ? 'skinMetrics' : 'hairMetrics'][el.dataset.key] = Number(el.value); }); toast('Сохранено'); }
     if (k === 'note') { await updateLog(l => { l[S.area === 'face' ? 'skinMetrics' : 'hairMetrics'].note = el.value; }); toast('Заметка сохранена'); }

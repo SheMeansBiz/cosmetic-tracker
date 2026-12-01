@@ -94,7 +94,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; marg
 /* формы */
 .form { margin-top: 8px; }
 .f { display: block; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
-.f input:not([type=checkbox]):not([type=radio]), .f select, .f textarea, .search, .note {
+.f input:not([type=checkbox]):not([type=radio]), .f select, .f textarea, .search, .note, .pick {
   display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 16px; color: var(--text);
   background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; min-height: 44px;
   -webkit-appearance: none; appearance: none;
@@ -307,3 +307,4 @@ h3 { color: var(--text); font-size: 13px; }
 .day.on { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 600; }
 .day.now { outline: 2px solid var(--text); outline-offset: 1px; }
 .day.off { border: 0; background: none; color: #C9C3BC; cursor: default; }
+.pick { display: block; width: 100%; box-sizing: border-box; margin-bottom: 14px; }
