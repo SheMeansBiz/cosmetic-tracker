@@ -257,3 +257,30 @@ h3 { color: var(--text); font-size: 13px; }
 .starpick button { font-size: 30px; padding: 2px 0; }
 .banner { background: #FFEEF1; border: 0; box-shadow: none; }
 .banner .btn.primary { background: #fff; color: var(--text); border: 1px solid #F2C9D2; }
+.tl-ax { position: relative; height: 16px; margin-left: 96px; font-size: 11px; color: var(--muted); }
+.tl-ax span { position: absolute; top: 0; transform: translateX(-2px); }
+.tl-row { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+.tl-lb { flex: 0 0 88px; display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
+.tl-lb > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-lb .ico { flex: 0 0 24px; height: 24px; font-size: 13px; border-radius: 7px; }
+.tl-tr { position: relative; flex: 1; height: 20px; background: var(--bg); border-radius: 10px; }
+.tl-br { position: absolute; top: 0; height: 20px; border-radius: 10px; font-style: normal; font-size: 11px; line-height: 20px; padding: 0 7px; color: #fff; white-space: nowrap; overflow: hidden; }
+.tl-br.open, .tl-lg i.open { background: var(--text); }
+.tl-br.good, .tl-lg i.good { background: var(--ok); }
+.tl-br.bad, .tl-lg i.bad { background: var(--accent); }
+.tl-br.done { background: #8A847D; }
+.tl-sep { border-top: 1px solid var(--line); margin: 12px 0 4px; }
+.tl-skin { height: 54px; background: none; }
+.tl-skin i { position: absolute; bottom: 0; width: 12px; background: var(--accent); border-radius: 3px 3px 1px 1px; }
+.tl-lg { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--muted); margin-top: 10px; }
+.tl-lg span { display: flex; align-items: center; gap: 4px; }
+.tl-lg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.tl-lg i.curk { width: 3px; height: 12px; background: var(--accent); }
+.last { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.last:last-of-type { border: 0; }
+.last .ico { flex-basis: 30px; height: 30px; font-size: 15px; border-radius: 9px; }
+.last-tr { position: relative; height: 8px; background: var(--bg); border-radius: 4px; margin: 8px 0 6px 42px; }
+.last-tr > i:first-child { position: absolute; left: 0; top: 0; height: 8px; border-radius: 4px; background: var(--text); }
+.last-tr .cur { position: absolute; top: -3px; width: 3px; height: 14px; background: var(--accent); border-radius: 2px; }
+.last-sm { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-left: 42px; }
+.tl-skin i { width: 8px; } .tl-lb { flex-basis: 96px; } .tl-ax { margin-left: 104px; }

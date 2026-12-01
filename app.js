@@ -488,6 +488,76 @@ function weekSeries(get) {
   });
 }
 
+const SHORT = { 'Тонер / эссенция': 'Тонер', 'Актив / сыворотка': 'Сыворотка', 'Несмываемое': 'Несмыв.', 'Термозащита': 'Термо' };
+// Шкала: одна полоска — одна баночка, под ней оценки кожи на той же оси времени
+function timelineBlock(bs) {
+  const rows = bs.filter(b => b.openedDate && ['active', 'empty', 'decluttered'].includes(b.status) && !isGadget(prod(b.productId)));
+  if (!rows.length) return '';
+  const end = today(), first = rows.map(b => b.openedDate).sort()[0];
+  const from = first < shiftDays(-180) ? shiftDays(-180) : first, span = Math.max(30, daysBetween(from, end));
+  const x = d => Math.max(0, Math.min(100, daysBetween(from, d) / span * 100));
+  const order = AREA_CATS[S.area];
+  rows.sort((a, b) => order.indexOf(prod(a.productId).category) - order.indexOf(prod(b.productId).category) || a.openedDate.localeCompare(b.openedDate));
+  const months = [];
+  for (let d = parseD(from); d <= parseD(end); d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+    const m = new Date(d.getFullYear(), d.getMonth(), 1); if (dstr(m) >= from) months.push([x(dstr(m)), MONTHS[m.getMonth()]]);
+  }
+  const color = b => b.status === 'active' ? 'open' : (b.status === 'decluttered' || b.rating?.rebuy === false || b.rating?.effect <= 2) ? 'bad' : b.rating ? 'good' : 'done';
+  const bars = rows.map(b => {
+    const p = prod(b.productId), s = bottleStats(b), l = x(b.openedDate), w = Math.max(3, x(b.closedDate || end) - l), c = color(b);
+    const txt = `${esc(p.brand || p.name)} · ${s.days ?? 0} дн${c === 'good' ? ' 👍' : c === 'bad' ? ' 👎' : c === 'open' ? ' →' : ''}`;
+    return `<div class="tl-row"><span class="tl-lb">${ico(p.category)}<span>${esc(SHORT[p.category] || p.category)}</span></span><span class="tl-tr"><i class="tl-br ${c}" style="left:${l}%;width:${w}%">${w > 32 ? txt : ''}</i></span></div>`;
+  }).join('');
+  const weeks = [];
+  for (let d = daysBetween(from, end); d >= 0; d -= 7) {
+    const to = shiftDays(-(daysBetween(from, end) - d) ), wf = shiftDays(-(daysBetween(from, end) - d) - 6);
+    const sc = Object.values(D.logs).filter(l => l.date >= wf && l.date <= to).map(l => areaScore(l, S.area)).filter(v => v != null);
+    if (sc.length) weeks.push([x(to), sc.reduce((a, b) => a + b, 0) / sc.length]);
+  }
+  return `<h3>Сколько пользовалась</h3>
+  <div class="card tl">
+    <div class="tl-ax">${months.map(([l, t]) => `<span style="left:${l}%">${t}</span>`).join('')}</div>
+    ${bars}
+    ${weeks.length ? `<div class="tl-sep"></div><div class="tl-row"><span class="tl-lb"><span>${S.area === 'face' ? 'Кожа' : 'Волосы'}</span></span><span class="tl-tr tl-skin">${weeks.map(([l, v]) => `<i style="left:calc(${l}% - 4px);height:${v / 5 * 100}%"></i>`).join('')}</span></div>` : ''}
+    <div class="tl-lg"><span><i class="open"></i>открыто</span><span><i class="good"></i>понравилось</span><span><i class="bad"></i>не подошло</span></div>
+  </div>`;
+}
+
+// Сколько обычно хватает баночки в категории + где ты сейчас с открытой
+function lastingBlock(bs, bc) {
+  const by = {};
+  for (const b of bs) {
+    const p = prod(b.productId); if (isGadget(p)) continue;
+    const c = p.category; by[c] ??= { done: [], open: [] };
+    if (b.status === 'empty' && b.openedDate && b.closedDate) by[c].done.push(b);
+    if (b.status === 'active' && b.openedDate) by[c].open.push(b);
+  }
+  const rows = Object.entries(by).filter(([, v]) => v.done.length).map(([c, v]) => {
+    const days = v.done.map(b => Math.max(1, daysBetween(b.openedDate, b.closedDate)));
+    const avg = Math.round(days.reduce((a, b) => a + b, 0) / days.length);
+    const perMonth = v.done.reduce((a, b, i) => a + toBase(b.price, b.currency) / days[i] * 30, 0) / v.done.length;
+    return { c, avg, n: v.done.length, perMonth, open: v.open[0] };
+  });
+  if (!rows.length) return '';
+  const max = Math.max(...rows.map(r => r.avg));
+  const len = d => d >= 45 ? `${fmtNum(d / 30, 1)} мес` : dn(d);
+  return `<h3>Сколько хватает</h3>
+  <div class="card">${AREA_CATS[S.area].map(c => rows.find(r => r.c === c)).filter(Boolean).map(r => {
+    let cur = '', note = `${r.n} шт`;
+    if (r.open) {
+      const used = daysBetween(r.open.openedDate, today()), endD = shiftDays(r.avg - used);
+      cur = `<i class="cur" style="left:${Math.min(100, used / r.avg * 100) * r.avg / max}%"></i>`;
+      note = r.avg - used <= 14 ? `<span class="warn">закончится ~${fmtDate(endD)} · 🛍 пора купить</span>` : `закончится ~${fmtDate(endD)}`;
+    }
+    return `<div class="last">
+      <div class="row">${ico(r.c)}<b class="grow">${esc(r.c)}</b><b>${len(r.avg)}</b></div>
+      <div class="last-tr"><i style="width:${r.avg / max * 100}%"></i>${cur}</div>
+      <div class="last-sm"><span>${note}</span><span>${money(r.perMonth, bc)}/мес</span></div>
+    </div>`;
+  }).join('')}
+  <div class="tl-lg"><span><i class="open"></i>обычно хватает</span><span><i class="curk"></i>где ты сейчас</span></div></div>`;
+}
+
 function viewStats() {
   const bc = base(), r = D.settings.rates, bs = areaBottles();
   const active = bs.filter(b => b.status === 'active');
@@ -505,12 +575,6 @@ function viewStats() {
   const stockSum = bs.filter(b => b.status === 'stock').reduce((a, b) => a + toBase(b.price, b.currency), 0);
   const lost = bs.filter(b => b.status === 'decluttered' || prod(b.productId)?.status === 'rejected').reduce((a, b) => a + toBase(b.price, b.currency), 0);
 
-  const last = {};
-  for (const b of bs) {
-    if (b.status !== 'empty' || !b.openedDate || !b.closedDate) continue;
-    const c = prod(b.productId).category; last[c] ??= []; last[c].push(daysBetween(b.openedDate, b.closedDate));
-  }
-  const lasting = Object.entries(last).map(([c, a]) => [c, Math.round(a.reduce((x, y) => x + y, 0) / a.length)]).sort((a, b) => b[1] - a[1]);
 
   const weeks = weekSeries(l => areaScore(l, S.area));
   const map = bs.filter(b => ['active', 'empty', 'decluttered'].includes(b.status) && b.price && !isGadget(prod(b.productId))).map(b => {
@@ -554,7 +618,8 @@ function viewStats() {
   ${photos.length ? `<div class="grid">${[...photos].reverse().map(p => `<figure class="ph"><img src="${p.imageWebpBase64}" alt="" loading="lazy"><span>${fmtDate(p.date)}</span><button data-act="delPhoto" data-id="${p.id}" aria-label="Удалить фото">✕</button></figure>`).join('')}</div>` : ''}
   <button class="btn block" data-act="addPhoto" style="margin:10px 0 4px">📷 Фото</button>
 
-  ${lasting.length ? `<h3>Сколько хватает</h3><div class="card">${lasting.map(([c, d]) => `<div class="rank">${ico(c)}<span class="grow">${esc(c)}</span><b>${dn(d)}</b></div>`).join('')}</div>` : ''}
+  ${timelineBlock(bs)}
+  ${lastingBlock(bs, bc)}
 
   <h3>Анкета</h3>
   <div class="card row">${pr ? `<span class="grow small">${esc([...PROFILE[S.area], ...PROFILE.common].map(([k]) => pr[k]).flat().filter(Boolean).slice(0, 6).join(' · '))}</span>` : '<span class="grow muted small">Не заполнена</span>'}
