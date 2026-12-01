@@ -1,5 +1,5 @@
 import { db, STORES } from './db.js';
-import { T, tr, trProfile, fromEn, isEn, getLang, setLang, deviceLang } from './i18n.js?v=12';
+import { T, tr, trProfile, fromEn, isEn, getLang, setLang, deviceLang } from './i18n.js?v=13';
 
 // ---------- справочники ----------
 const AREAS = { face: 'Лицо', hair: 'Волосы' };
@@ -221,7 +221,8 @@ const slot = () => S.area === 'hair' ? 'evening' : S.period;
 const areaBottles = () => D.bottles.filter(b => { const p = prod(b.productId); return p && areaOf(p) === S.area; });
 
 const base = () => D.settings.baseCurrency;
-const toBase = (v, cur) => v / D.settings.rates[cur] * D.settings.rates[base()];
+const rateOf = cur => D.settings.rates[cur] || D.settings.rates[base()] || 1;
+const toBase = (v, cur) => (Number(v) || 0) / rateOf(cur) * rateOf(base());
 const money = (v, cur) => (v == null || !isFinite(v)) ? '—' : `${fmtNum(v, v < 100 ? 2 : 0)} ${CUR[cur]}`;
 
 // Уход по расписанию считается сделанным сам; в логе хранятся только пропуски.
@@ -352,7 +353,7 @@ async function seed() {
       bottle: { price: 690, currency: 'THB', volume: 150, unit: 'ml', openedDate: shiftDays(-110), paoMonths: 12, usesCount: 30, status: 'empty', closedDate: shiftDays(-48), rating: { effect: 2, value: 2, rebuy: false, note: T('Сушит', 'Too drying') } } },
     { key: 'cleanser', name: 'Low pH Good Morning Gel', brand: 'COSRX', category: 'Очищение', status: 'approved',
       bottle: { price: 390, currency: 'THB', volume: 150, unit: 'ml', openedDate: shiftDays(-120), paoMonths: 12, usesCount: 150, status: 'empty', closedDate: shiftDays(-30), rating: { effect: 5, value: 5, rebuy: true, note: '' } } },
-    { key: 'wish', name: 'Advanced Snail 96 Mucin Essence', brand: 'COSRX', category: 'Тонер / эссенция', status: 'wishlist', wishPrice: 590, wishNote: T('Для увлажнения в сезон кондиционеров', 'For hydration in AC season') },
+    { key: 'wish', name: 'Advanced Snail 96 Mucin Essence', brand: 'COSRX', category: 'Тонер / эссенция', status: 'wishlist', wishPrice: 590, wishCurrency: 'THB', wishNote: T('Для увлажнения в сезон кондиционеров', 'For hydration in AC season') },
   ];
   const ids = {};
   for (const { key, bottle: bd, ...pd } of demo) {
@@ -586,12 +587,13 @@ function viewStock() {
 // ---------- 3. Вишлист ----------
 function viewWish() {
   const list = D.products.filter(p => p.area === S.area && p.status === 'wishlist');
-  const sum = list.reduce((a, p) => a + (Number(p.wishPrice) || 0), 0);
+  const wp = p => toBase(p.wishPrice, p.wishCurrency || base());
+  const sum = list.reduce((a, p) => a + wp(p), 0);
   return `
   ${areaSwitch()}
   ${header(T('Вишлист', 'Wishlist'), sum ? `≈ ${money(sum, base())}` : '')}
   ${list.map(p => `<article class="card">
-    <div class="row">${item(p, p.wishPrice ? `<b class="price">${money(Number(p.wishPrice), base())}</b>` : '')}</div>
+    <div class="row">${item(p, p.wishPrice ? `<b class="price">${money(wp(p), base())}</b>` : '')}</div>
     ${p.wishNote ? `<p class="muted small" style="margin-top:8px">${esc(p.wishNote)}</p>` : ''}
     <div class="actions">${iconBtn('bought', p.id, '🛍', T('Купила', 'Bought'), 'primary')}${iconBtn('prices', p.id, '🔎', T('Цены', 'Prices'))}${iconBtn('delProduct', p.id, '🗑', '')}</div>
   </article>`).join('') || `<p class="empty">🤍 ${T('Пусто', 'Empty')}</p>`}
@@ -1241,7 +1243,8 @@ const ACTIONS = {
     closeBottle(id, 'decluttered');
   },
   restore: async (el, id) => {
-    const b = bottle(id); b.status = 'active'; b.closedDate = null;
+    const b = bottle(id), p = prod(b.productId); b.status = 'active'; b.closedDate = null;
+    if (p && ['rejected', 'wishlist'].includes(p.status)) { p.status = 'approved'; await save('products', D.products, p); }
     await db.put('bottles', b); S.modal = null; render(); toast(T('Снова на полке', 'Back on the shelf'));
   },
   openStock: async (el, id) => {
@@ -1253,6 +1256,8 @@ const ACTIONS = {
     if (!confirm(T('Удалить совсем? Вернуть будет нельзя.\n(Если просто закончилось — лучше «В архив».)', 'Delete for good? This can’t be undone.\n(If it just ran out, use “Archive” instead.)'))) return;
     const pid = bottle(id)?.productId;
     await db.del('bottles', id); D.bottles = D.bottles.filter(b => b.id !== id);
+    for (const ph of D.photos.filter(x => x.bottleId === id)) await db.del('photoLogs', ph.id);
+    D.photos = D.photos.filter(x => x.bottleId !== id);
     if (pid && !D.bottles.some(b => b.productId === pid)) { await db.del('products', pid); D.products = D.products.filter(p => p.id !== pid); }
     S.modal = null; render(); toast(T('Удалено', 'Deleted'));
   },
@@ -1260,7 +1265,8 @@ const ACTIONS = {
     if (!confirm(T('Удалить средство?', 'Delete this product?'))) return;
     const bs = D.bottles.filter(b => b.productId === id);
     await Promise.all([db.del('products', id), ...bs.map(b => db.del('bottles', b.id))]);
-    D.products = D.products.filter(p => p.id !== id); D.bottles = D.bottles.filter(b => b.productId !== id); render();
+    D.products = D.products.filter(p => p.id !== id); D.bottles = D.bottles.filter(b => b.productId !== id);
+    S.modal = null; render(); toast(T('Удалено', 'Deleted'));
   },
   area: el => {
     S.area = el.dataset.v; S.cmp = { a: null, b: null }; S.archCat = 'all';
@@ -1301,7 +1307,7 @@ const FORMS = {
         timeOfDay: tod,
         status: dest === 'wish' ? 'wishlist' : 'approved',
         keepInFridge: f.has('fridge'), createdAt: today(),
-        wishPrice: Number(f.get('wishPrice')) || null, wishNote: String(f.get('wishNote') || '').trim(),
+        wishPrice: Number(f.get('wishPrice')) || null, wishCurrency: base(), wishNote: String(f.get('wishNote') || '').trim(),
       };
       if (p.frequency === 'cycle' && !p.scheduleDays.length) throw new Error(T('Выбери дни недели', 'Pick the weekdays'));
       if (S.area === 'hair') p.timeOfDay = ['evening'];
@@ -1327,12 +1333,12 @@ const FORMS = {
   },
   async edit(form) {
     const f = new FormData(form), p = prod(S.modal.productId), tod = f.getAll('tod');
+    if (f.get('frequency') === 'cycle' && !f.getAll('days').length) throw new Error(T('Выбери дни недели', 'Pick the weekdays'));
     Object.assign(p, {
       name: String(f.get('name')).trim(), brand: String(f.get('brand') || '').trim(), category: f.get('category'),
       frequency: f.get('frequency'), scheduleDays: f.getAll('days').map(Number), timeOfDay: p.area === 'hair' || !tod.length ? ['evening'] : tod,
       actives: f.getAll('actives'), keepInFridge: f.has('fridge'),
     });
-    if (p.frequency === 'cycle' && !p.scheduleDays.length) throw new Error(T('Выбери дни недели', 'Pick the weekdays'));
     const b = S.modal.bottleId && bottle(S.modal.bottleId);
     if (b) {
       const has = k => f.has(k);
