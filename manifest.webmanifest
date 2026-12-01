@@ -1,7 +1,7 @@
 {
-  "name": "SkinLog — дневник ухода",
-  "short_name": "SkinLog",
-  "description": "Трекер ухода за кожей и волосами, экономика косметики и фото-дневник",
+  "name": "Cosmetic Tracker",
+  "short_name": "Cosmetics",
+  "description": "Трекер косметики: полка, запас, вишлист, архив, расходы",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",

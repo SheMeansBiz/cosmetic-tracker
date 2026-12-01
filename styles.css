@@ -178,3 +178,15 @@ legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 2px; }
 
 #toast { position: fixed; left: 50%; bottom: calc(var(--tab) + env(safe-area-inset-bottom) + 24px); transform: translate(-50%, 16px); background: var(--text); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 14px; opacity: 0; transition: .25s; pointer-events: none; z-index: 30; white-space: nowrap; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Cosmetic Tracker */
+.tab { font-size: 10.5px; }
+.banner { background: var(--pink); border-color: #EBC5CF; }
+.banner b { display: block; margin-bottom: 4px; }
+.banner .btn { margin-top: 10px; }
+.banner.soft { background: var(--bg2); border-color: var(--line); box-shadow: none; }
+.cycle p { margin-top: 4px; }
+.stars { color: var(--warn); letter-spacing: 1px; font-size: 14px; }
+.stars i { font-style: normal; color: var(--line); }
+.ratings { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 4px; font-size: 13px; color: var(--muted); }
+.title-row b { min-width: 0; }
