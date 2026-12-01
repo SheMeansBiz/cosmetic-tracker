@@ -3,16 +3,39 @@ import { db, STORES } from './db.js';
 // ---------- справочники ----------
 const AREAS = { face: 'Лицо', hair: 'Волосы' };
 const AREA_CATS = {
-  face: ['Очищение', 'Тонер / эссенция', 'Актив / сыворотка', 'Увлажнение', 'SPF', 'Глаза', 'Маски', 'Пилинги', 'Точечные', 'Губы', 'Гаджеты'],
-  hair: ['Шампунь', 'Кондиционер', 'Маска', 'Несмываемое', 'Термозащита', 'Кожа головы', 'Укладка', 'Гаджеты'],
+  face: ['Очищение', 'Гаджеты', 'Пилинги', 'Тонер / эссенция', 'Актив / сыворотка', 'Маски', 'Глаза', 'Увлажнение', 'SPF', 'Точечные', 'Губы'],
+  hair: ['Шампунь', 'Кондиционер', 'Маска', 'Кожа головы', 'Несмываемое', 'Термозащита', 'Укладка', 'Гаджеты'],
 };
+// Порядок нанесения: гаджеты для лица идут сразу после очищения.
+// Слова для быстрого ввода одной строкой: по ним угадываем категорию.
+const CAT_WORDS = {
+  face: [['Очищение', /очищ|умыв|пенк|гель для ум|cleans|foam|wash|гидрофил|бальзам для сн|micellar|мицел/i], ['SPF', /spf|солнц|sun/i],
+    ['Пилинги', /пилинг|peel|эксфол|скраб|exfol/i], ['Тонер / эссенция', /тонер|тоник|toner|эссенц|essence/i],
+    ['Актив / сыворотка', /сыворот|serum|ампул|ampoule|ретин|retin|ниацин|niacin|витамин c|vitamin c/i],
+    ['Маски', /маск|mask/i], ['Глаза', /глаз|eye/i], ['Губы', /губ|lip/i], ['Точечные', /точеч|spot|патч|patch/i],
+    ['Увлажнение', /крем|cream|увлаж|moist|эмульс|lotion|гель/i], ['Гаджеты', /foreo|led|массаж|роллер|гуаша|прибор/i]],
+  hair: [['Шампунь', /шампун|shampoo/i], ['Кондиционер', /кондиц|бальзам|conditioner/i], ['Маска', /маск|mask/i],
+    ['Термозащита', /термо|heat/i], ['Укладка', /уклад|лак|мусс|воск|паст|спрей для объ|styling|mousse|wax|hairspray/i],
+    ['Кожа головы', /кожи головы|scalp|лосьон для кож|пилинг для кож/i], ['Несмываемое', /несмыв|масло|oil|сыворот|serum|leave/i],
+    ['Гаджеты', /фен|утюж|плойк|dyson|расчёс|щётк/i]],
+};
+const BRANDS = ['The Ordinary', 'COSRX', 'Beauty of Joseon', 'La Roche-Posay', 'CeraVe', 'Bioderma', 'Avène', 'Vichy', 'Klairs', 'Some By Mi',
+  'Anua', 'Round Lab', 'Isntree', 'Skin1004', 'Torriden', 'Purito', 'Dr. Jart+', 'Laneige', 'Innisfree', 'Missha', 'Etude', 'Paula\'s Choice',
+  'The Inkey List', 'Drunk Elephant', 'Clinique', 'Kiehl\'s', 'Estée Lauder', 'Lancôme', 'Shiseido', 'Sulwhasoo', 'Glow Recipe', 'Medik8',
+  'Olaplex', 'Kérastase', 'L\'Oréal', 'Moroccanoil', 'Davines', 'Redken', 'Estel', 'Matrix', 'Aveda', 'Garnier', 'Nivea', 'Cetaphil', 'Eucerin',
+  'Mizon', 'Holika Holika', 'Pyunkang Yul', 'Mixsoon', 'Haruharu', 'Axis-Y', 'FOREO', 'Dyson', 'Neutrogena', 'Smith\'s', 'Snail White', 'Mistine'];
 const AREA_DEFAULT_CAT = { face: 'Актив / сыворотка', hair: 'Маска' };
 const AREA_ACTIVES = {
   face: ['Ретинол', 'Ниацинамид', 'BHA', 'AHA', 'Витамин С', 'Пептиды', 'Керамиды', 'Гиалуроновая', 'Азелаиновая', 'Бензоил пероксид'],
   hair: ['Кератин', 'Протеины', 'Масла', 'Кофеин', 'Пептиды', 'Салициловая', 'Кетоконазол'],
 };
 const GADGET = 'Гаджеты';
-const FREQ = { daily: 'Каждый день', cycle: 'По дням недели', sos: 'Время от времени' };
+const FREQ = { daily: 'Каждый день', cycle: 'По дням недели', sos: 'Когда нужно' };
+// Еженедельная оценка: что могло беспокоить на этой неделе
+const WEEK_ISSUES = {
+  face: ['Высыпания', 'Сухость', 'Жирность', 'Покраснения', 'Раздражение', 'Тусклость'],
+  hair: ['Выпадение', 'Жирные корни', 'Пушение', 'Ломкость', 'Перхоть / зуд'],
+};
 const PSTATUS = { testing: 'В тесте', approved: 'Одобрено', rejected: 'Отсеяно', wishlist: 'Вишлист' };
 const DEST = { active: 'Открыла, пользуюсь', stock: 'В запас (не открыто)', wish: 'В вишлист' };
 const REJECT_TAGS = ['комедогенно', 'сушит', 'раздражение', 'скатывается', 'утяжеляет волосы', 'нет эффекта'];
@@ -194,19 +217,21 @@ async function seed() {
   // Гаджеты Лили — настоящие, не демо
   for (const g of [
     { name: 'LUNA', brand: 'FOREO', frequency: 'daily', timeOfDay: ['evening'] },
-    { name: 'LED-маска', brand: '', frequency: 'sos', timeOfDay: ['evening'] },
+    // LED: вечером на чистую сухую кожу, до сывороток; обычно 3–5 раз в неделю по 10–20 минут
+    { name: 'LED-маска', brand: '', frequency: 'cycle', scheduleDays: [1, 3, 5], timeOfDay: ['evening'] },
   ]) {
     const p = await save('products', D.products, { ...PDEF, ...g, area: 'face', category: GADGET, status: 'approved' });
     await save('bottles', D.bottles, { productId: p.id, price: 0, currency: 'THB', volume: 0, unit: 'ml', openedDate: today(), boughtDate: null, paoMonths: null, usesCount: 0, status: 'active', closedDate: null, photoBase64: null });
   }
   const clamp = v => Math.max(1, Math.min(5, v));
-  for (let i = 20; i >= 1; i--) {
-    const date = shiftDays(-i), wd = parseD(date).getDay(), k = 20 - i;
+  for (let i = 28; i >= 1; i--) {
+    const date = shiftDays(-i), wd = parseD(date).getDay(), k = 28 - i;
     const evening = [ids.nia];
     if ([1, 3, 5].includes(wd)) evening.push(ids.ret);
     if ([3, 6].includes(wd)) evening.push(ids.mask);
     await saveLog({
-      date, isDemo: true, faceCheckin: true, hairCheckin: true,
+      date, isDemo: true,
+      ...(i % 7 === 0 ? { week: { face: { score: clamp(2 + Math.floor(k / 7)), issues: k < 10 ? ['Высыпания'] : [] }, hair: { score: 4, issues: [] } } } : {}),
       morningBottleIds: [ids.nia, ids.spf], eveningBottleIds: evening,
       skinMetrics: { moisture: clamp(2 + Math.floor(k / 6) + (k % 3 === 0 ? 1 : 0)), pores: clamp(3 + (k > 8 ? 1 : 0)), reactive: k === 4, note: '' },
       hairMetrics: { volume: clamp(3 + (k % 2)), smooth: [3, 6].includes(wd) ? 5 : 3, scalp: 4 },
@@ -255,6 +280,7 @@ const hasCheckin = (l, area) => !!(l[area + 'Checkin'] || l.checkin);
 const slider = (group, key, label, val) => `<label class="slider"><span>${label}<b data-out="${group}.${key}">${val}</b></span>
   <input type="range" min="1" max="5" step="1" value="${val}" data-chg="metric" data-group="${group}" data-key="${key}"></label>`;
 const leftText = s => s.left == null ? '' : s.left < 0 ? `<span class="bad">срок истёк ${fmtDate(s.expires)}</span>` : `<span class="${s.left <= 30 ? 'warn' : ''}">годен ещё ${dn(s.left)}</span>`;
+const schedText = p => p.frequency === 'sos' ? 'когда нужно' : (p.frequency === 'daily' ? 'каждый день' : WEEK.filter(([v]) => p.scheduleDays.includes(v)).map(x => x[1]).join(', ')) + ' · ' + p.timeOfDay.map(t => t === 'morning' ? 'утро' : 'вечер').join(' и ');
 const sub = p => `${esc(p.brand)}${p.brand ? ' · ' : ''}${esc(p.category)}`;
 const header = (title, subtitle, right = '') => `<header class="top"><div><h1>${title}</h1>${subtitle ? `<p class="sub">${subtitle}</p>` : ''}</div>${right}</header>`;
 
@@ -268,21 +294,13 @@ function useRow(b, on) {
   </button>`;
 }
 
-function expiringAlerts() {
-  return areaBottles().filter(b => ['active', 'stock'].includes(b.status))
-    .map(b => ({ b, s: bottleStats(b) })).filter(x => x.s.left != null && x.s.left <= 30)
-    .sort((a, b) => a.s.left - b.s.left)
-    .map(({ b, s }) => `<div class="alert"><span>⏳</span><span><b>${esc(productOfBottle(b.id).name)}</b>${b.status === 'stock' ? ' (запас)' : ''}: ${s.left < 0 ? 'срок истёк' : s.left === 0 ? 'срок истекает сегодня' : 'срок истекает через ' + dn(s.left)}</span></div>`).join('');
-}
-
 // ---------- 1. Полка ----------
 function shelfLists(wd) {
-  const res = { main: [], sos: [], gadgets: [], open: [] };
+  const res = { main: [], sos: [], open: [] };
   for (const b of areaBottles()) {
     if (b.status !== 'active') continue;
     const p = prod(b.productId);
     if (['rejected', 'wishlist'].includes(p.status)) continue;
-    if (isGadget(p)) { res.gadgets.push(b); continue; }
     res.open.push(b);
     if (p.frequency === 'sos') res.sos.push(b);
     else if (p.timeOfDay.includes(S.period) && (p.frequency === 'daily' || p.scheduleDays.includes(wd))) res.main.push(b);
@@ -302,19 +320,16 @@ function bottleCard(b) {
     stat('Открыто', s.days != null ? dn(s.days) : '—'),
   ];
   if (s.left != null) rows.push(stat('Срок', leftText(s)));
-  let test = '';
-  if (p.status === 'testing' && s.days != null) {
-    const pct = Math.min(100, s.days / p.testDurationDays * 100);
-    test = `<div class="test">Тест: день ${s.days} из ${p.testDurationDays}${s.days >= p.testDurationDays ? ' — пора решить, оставляем ли' : ''}<div class="progress"><i style="width:${pct}%"></i></div></div>`;
-  }
+  const r = b.rating;
   return `<article class="card">
     <div class="pcard-head">${thumb(b.photoBase64)}<div class="grow">
-      <div class="title-row"><b>${esc(p.name)}</b><span class="pill ${p.status}">${PSTATUS[p.status]}</span></div>
-      <small class="muted">${sub(p)} · ${FREQ[p.frequency].toLowerCase()}</small>${p.actives.length || p.keepInFridge ? chips(p) : ''}</div></div>
-    ${test}
+      <div class="title-row"><b>${esc(p.name)}</b></div>
+      <small class="muted">${sub(p)} · ${esc(schedText(p))}</small>${p.actives.length || p.keepInFridge ? chips(p) : ''}</div></div>
+    ${r ? `<div class="ratings"><span>Эффект ${stars(r.effect)}</span><span>Цена/качество ${stars(r.value)}</span></div>` : ''}
     <div class="stats">${rows.join('')}</div>
     <div class="actions">
-      ${p.status === 'testing' ? `<button class="btn sm primary" data-act="verdict" data-id="${p.id}">Вердикт</button>` : ''}
+      <button class="btn sm" data-act="edit" data-id="${p.id}">Изменить</button>
+      <button class="btn sm" data-act="rate" data-id="${b.id}">${r ? 'Оценка' : 'Оценить'}</button>
       <button class="btn sm" data-act="empty" data-id="${b.id}">Закончилось</button>
       <button class="btn sm" data-act="declutter" data-id="${b.id}">Выбросить / отдать</button>
       <button class="btn sm ghost danger" data-act="delBottle" data-id="${b.id}">Удалить</button>
@@ -326,66 +341,75 @@ function viewShelf() {
   const now = new Date(), wd = now.getDay(), face = S.area === 'face';
   const log = getLog(today());
   const marked = log[S.period + 'BottleIds'];
-  const { main, sos, gadgets, open } = shelfLists(wd);
+  const { main, sos, open } = shelfLists(wd);
   const warn = hints([...new Set([...main.map(b => b.id), ...marked.filter(id => productOfBottle(id)?.area === S.area)])]);
   const done = main.filter(b => marked.includes(b.id)).length;
-  const s = log.skinMetrics, h = log.hairMetrics, cyc = face ? cycleInfo() : null;
+  const cyc = face ? cycleInfo() : null;
   const hasDemo = D.products.some(p => p.isDemo);
   return `
   ${areaSwitch()}
-  ${header('Полка', `${now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} · ${WEEK_FULL[wd]}`, `<button class="btn sm" data-act="profile">Анкета</button>`)}
-  ${!profile(S.area) ? `<div class="card banner"><b>Начни с анкеты</b><p class="muted small">${face ? 'Тип кожи, проблемы, климат, цикл' : 'Тип волос, кожа головы, окрашивание'} — по ним приложение даёт подсказки.</p><button class="btn sm primary" data-act="profile">Заполнить, 2 минуты</button></div>` : ''}
-  ${hasDemo ? `<div class="card banner soft"><p class="small">Сейчас на полке примеры, чтобы было видно, как всё работает. Твои гаджеты FOREO и LED-маска — настоящие, они останутся.</p><button class="btn sm" data-act="clearDemo">Убрать примеры</button></div>` : ''}
-  ${expiringAlerts()}
-  ${cyc ? `<div class="card cycle"><small class="muted">День цикла ${cyc.day} · ${cyc.name} фаза</small><p class="small">${cyc.tip}</p></div>` : ''}
-
+  ${header('Полка', `${now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} · ${WEEK_FULL[wd]}`)}
+  ${!profile(S.area) ? `<div class="card banner"><b>Начни с анкеты</b><p class="muted small">${face ? 'Тип кожи, проблемы, климат, цикл' : 'Тип волос, кожа головы, окрашивание'}. Заполняется один раз, по ней приложение даёт подсказки.</p><button class="btn sm primary" data-act="profile">Заполнить, 2 минуты</button></div>` : ''}
   <div class="seg">
     <button data-act="period" data-v="morning" class="${S.period === 'morning' ? 'on' : ''}">☀︎ Утро</button>
     <button data-act="period" data-v="evening" class="${S.period === 'evening' ? 'on' : ''}">☾ Вечер</button>
   </div>
   ${main.length ? `<div class="progress-line"><span>${done} из ${main.length}</span><div class="progress"><i style="width:${done / main.length * 100}%"></i></div></div>` : ''}
-  ${warn.map(w => `<div class="alert"><span>⚠︎</span><span>${esc(w)}</span></div>`).join('')}
-  ${warn.length ? '<p class="disclaimer">Общая информация, не медицинский совет.</p>' : ''}
   ${main.map(b => useRow(b, marked.includes(b.id))).join('') || `<div class="empty">На ${S.period === 'morning' ? 'утро' : 'вечер'} сегодня ничего нет.<br>Нажми «+ Добавить».</div>`}
+  ${warn.map(w => `<div class="hint"><span>💡</span><span>${esc(w)}</span></div>`).join('')}
 
-  ${sos.length ? `<h3>Время от времени</h3>${sos.map(b => useRow(b, marked.includes(b.id))).join('')}` : ''}
-  ${gadgets.length ? `<h3>Гаджеты</h3>${gadgets.map(b => useRow(b, marked.includes(b.id))).join('')}` : ''}
+  ${sos.length ? `<h3>Специальный уход</h3><p class="muted small" style="margin:-4px 0 8px">Когда нужно: маски, пилинги, точечные</p>${sos.map(b => useRow(b, marked.includes(b.id))).join('')}` : ''}
+  ${cyc ? `<div class="card cycle"><small class="muted">День цикла ${cyc.day} · ${cyc.name} фаза</small><p class="small">${cyc.tip}</p></div>` : ''}
+  ${weeklyCard()}
 
-  <h3>Как ${face ? 'кожа' : 'волосы'} сегодня</h3>
-  <div class="card">
-    <p class="muted small">1 — плохо, 5 — отлично</p>
-    ${face ? `
-    ${slider('skin', 'moisture', 'Увлажнённость', s.moisture)}
-    ${slider('skin', 'pores', 'Поры / жирность', s.pores)}
-    <div class="chips-row"><button class="chipbtn ${s.reactive ? 'on' : ''}" data-act="reactive">${s.reactive ? '✓ ' : ''}Высыпания / покраснения</button></div>` : `
-    ${slider('hair', 'volume', 'Объём у корней', h.volume)}
-    ${slider('hair', 'smooth', 'Гладкость, без пушения', h.smooth)}
-    ${slider('hair', 'scalp', 'Кожа головы', h.scalp)}`}
-    <b class="lbl">Что было сегодня</b>
-    <div class="chips-row">${CONTEXT_TAGS.map(t => `<button class="chipbtn ${log.contextTags.includes(t) ? 'on' : ''}" data-act="ctx" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-    <textarea class="note" rows="2" placeholder="Заметка" data-chg="note">${esc(face ? s.note : h.note)}</textarea>
-    <div class="actions"><button class="btn sm" data-act="addPhoto">+ Фото для «до / после»</button>${hasCheckin(log, S.area) ? '<span class="small ok">✓ Сохранено</span>' : ''}</div>
-  </div>
-
-  ${open.length ? `<button class="collapse" data-act="openList"><span>Все открытые баночки · ${open.length}</span><span>${S.openList ? '▴' : '▾'}</span></button>
+  ${open.length ? `<button class="collapse" data-act="openList"><span>Всё, что открыто · ${open.length}</span><span>${S.openList ? '▴' : '▾'}</span></button>
     ${S.openList ? open.map(bottleCard).join('') : ''}` : ''}
+  ${hasDemo ? `<div class="card banner soft"><p class="small">Сейчас здесь примеры, чтобы было видно, как всё работает. FOREO и LED-маска — твои, они останутся.</p><button class="btn sm" data-act="clearDemo">Убрать примеры</button></div>` : ''}
   <button class="btn primary fab" data-act="add" data-dest="active">+ Добавить</button>`;
 }
 
+// Оценка раз в неделю: изменения кожи заметны за 2–4 недели, ежедневная оценка — шум и лишняя нагрузка.
+const lastWeekLog = area => Object.values(D.logs).filter(l => l.week?.[area]?.score).sort((a, b) => b.date.localeCompare(a.date))[0];
+function weeklyCard() {
+  const area = S.area, face = area === 'face';
+  const last = lastWeekLog(area), ago = last ? daysBetween(last.date, today()) : null;
+  const photos = photosOf(area), lastPhoto = photos[photos.length - 1];
+  const photoDue = !lastPhoto || daysBetween(lastPhoto.date, today()) >= 28;
+  const photoLine = photoDue ? `<div class="hint"><span>📷</span><span>${lastPhoto ? 'Прошло 4 недели с последнего фото.' : 'Сделай первое фото, чтобы потом сравнить «до / после».'} <button class="linkbtn" data-act="addPhoto">Добавить фото</button></span></div>` : '';
+  if (ago != null && ago < 7 && !S.weekOpen) {
+    return `<div class="weekdone"><span>✓ ${face ? 'Кожа' : 'Волосы'}: неделя оценена, ${stars(last.week[area].score)}</span><button class="linkbtn" data-act="weekOpen">изменить</button></div>${photoLine}`;
+  }
+  const w = (ago != null && ago < 7 ? last : getLog(today())).week?.[area] || {};
+  return `<h3>Как ${face ? 'кожа' : 'волосы'} за неделю</h3>
+  <div class="card">
+    <p class="muted small">Раз в неделю, 10 секунд. 1 — плохо, 5 — отлично</p>
+    <div class="scores">${[1, 2, 3, 4, 5].map(n => `<button class="chipbtn ${w.score === n ? 'on' : ''}" data-act="wscore" data-v="${n}">${n}</button>`).join('')}</div>
+    <b class="lbl">Что беспокоило</b>
+    <div class="chips-row">${WEEK_ISSUES[area].map(t => `<button class="chipbtn ${(w.issues || []).includes(t) ? 'on' : ''}" data-act="wissue" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <input class="note" data-chg="wnote" placeholder="Заметка, если хочется" value="${esc(w.note || '')}">
+  </div>${photoLine}`;
+}
+
 // ---------- 2. Запас ----------
+function expiring() {
+  return areaBottles().filter(b => ['active', 'stock'].includes(b.status))
+    .map(b => ({ b, s: bottleStats(b) })).filter(x => x.s.left != null && x.s.left <= 30).sort((a, b) => a.s.left - b.s.left);
+}
 function viewStock() {
   const list = areaBottles().filter(b => b.status === 'stock').map(b => ({ b, s: bottleStats(b) }))
     .sort((x, y) => (x.s.left ?? 1e9) - (y.s.left ?? 1e9));
   const sum = list.reduce((a, { b }) => a + toBase(b.price, b.currency), 0);
+  const exp = expiring();
   return `
   ${areaSwitch()}
   ${header('Запас', `${list.length} не открыто · на ${money(sum, base())}`)}
-  ${expiringAlerts()}
+  ${exp.length ? `<div class="card soon"><b class="lbl">Скоро заканчивается срок</b>${exp.map(({ b, s }) => `<div class="rank"><span>${esc(productOfBottle(b.id).name)} <span class="muted small">${b.status === 'stock' ? 'в запасе' : 'открыто'}</span></span><span class="${s.left < 0 ? 'bad' : 'muted'}">${s.left < 0 ? 'истёк' : s.left === 0 ? 'сегодня' : 'через ' + dn(s.left)}</span></div>`).join('')}</div>` : ''}
   ${list.map(({ b, s }) => { const p = prod(b.productId); return `<article class="card">
     <div class="pcard-head">${thumb(b.photoBase64)}<div class="grow">
       <div class="title-row"><b>${esc(p.name)}</b></div><small class="muted">${sub(p)}</small></div></div>
     <div class="stats">${stat('Цена', money(b.price, b.currency))}${stat('Куплено', fmtDate(b.boughtDate))}${stat('Срок годности', s.left != null ? leftText(s) : 'не указан')}</div>
     <div class="actions"><button class="btn sm primary" data-act="openStock" data-id="${b.id}">Открыла</button>
+      <button class="btn sm" data-act="edit" data-id="${p.id}">Изменить</button>
       <button class="btn sm ghost danger" data-act="delBottle" data-id="${b.id}">Удалить</button></div>
   </article>`; }).join('') || '<p class="empty">Запаса нет.<br>Купила впрок — добавь сюда, и я напомню о сроке.</p>'}
   <button class="btn primary fab" data-act="add" data-dest="stock">+ В запас</button>`;
@@ -436,21 +460,7 @@ function viewArchive() {
 
 // ---------- 5. Аналитика ----------
 function areaScore(l, area) {
-  if (!hasCheckin(l, area)) return null;
-  if (area === 'face') { const s = l.skinMetrics; if (!s) return null; return Math.max(1, (s.moisture + s.pores) / 2 - (s.reactive ? 1 : 0)); }
-  const h = l.hairMetrics; if (!h) return null;
-  return (h.volume + h.smooth + h.scalp) / 3;
-}
-
-function activeRatings() {
-  const acc = {};
-  for (const l of Object.values(D.logs)) {
-    const sc = areaScore(l, S.area); if (sc == null) continue;
-    const acts = new Set([...(l.morningBottleIds || []), ...(l.eveningBottleIds || [])]
-      .map(productOfBottle).filter(p => p && p.area === S.area).flatMap(p => p.actives));
-    for (const a of acts) { acc[a] ??= { sum: 0, n: 0 }; acc[a].sum += sc; acc[a].n++; }
-  }
-  return Object.entries(acc).map(([a, v]) => ({ a, avg: v.sum / v.n, n: v.n })).sort((x, y) => y.avg - x.avg);
+  return l.week?.[area]?.score ?? null;
 }
 
 const barChart = (items, fmt, has = true) => {
@@ -518,10 +528,19 @@ function viewStats() {
   }
   const lasting = Object.entries(last).map(([c, a]) => [c, Math.round(a.reduce((x, y) => x + y, 0) / a.length), a.length]).sort((a, b) => b[1] - a[1]);
 
-  const days = [...Array(30)].map((_, i) => shiftDays(i - 29));
-  const state = days.map((d, i) => ({ v: D.logs[d] ? areaScore(D.logs[d], S.area) : null, l: i % 5 === 4 ? parseD(d).getDate() : '', t: fmtDate(d) }));
-  const top = activeRatings();
-  const best = bs.filter(b => b.rating).sort((a, b) => (b.rating.effect + b.rating.value) - (a.rating.effect + a.rating.value)).slice(0, 5);
+  const weeks = [...Array(12)].map((_, i) => {
+    const to = shiftDays(-7 * (11 - i)), from = shiftDays(-7 * (11 - i) - 6);
+    const sc = Object.values(D.logs).filter(l => l.date >= from && l.date <= to).map(l => areaScore(l, S.area)).filter(v => v != null);
+    return { v: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null, l: i % 3 === 2 ? fmtDate(to).replace('.', '') : '', t: 'неделя до ' + fmtDate(to) };
+  });
+  // карта эффективности: эффект против стоимости в месяц
+  const map = bs.filter(b => ['active', 'empty', 'decluttered'].includes(b.status) && b.price && !isGadget(prod(b.productId))).map(b => {
+    const s = bottleStats(b), d = Math.max(14, s.days || 0);
+    return { b, p: prod(b.productId), r: b.rating, month: toBase(b.price, b.currency) / d * 30 };
+  });
+  const rated = map.filter(x => x.r).sort((a, b) => b.r.effect - a.r.effect || a.month - b.month);
+  const unrated = map.filter(x => !x.r && x.b.status === 'active');
+  const verdict = r => r.effect >= 4 && r.value >= 4 ? ['approved', 'держим'] : r.effect <= 2 ? ['rejected', 'не работает'] : r.value <= 2 ? ['testing', 'дорого'] : ['archive', 'так себе'];
   const photos = photosOf(S.area);
   const pr = profile(S.area);
 
@@ -538,11 +557,17 @@ function viewStats() {
     <div class="card kpi wide"><small>Потрачено впустую</small><b>${money(lost, bc)}</b><p>отсеянные и выброшенные раньше времени. Чем меньше, тем лучше</p></div>
   </div>
 
+  <h3>Карта эффективности</h3>
+  <div class="card"><p class="muted small">Что работает и сколько стоит в месяц. Оценку ставь кнопкой «Оценить» у баночки</p>
+    ${rated.map(x => { const [c, t] = verdict(x.r); return `<div class="rank"><span>${esc(x.p.name)}<br>${stars(x.r.effect)} <span class="muted small">≈ ${money(x.month, bc)}/мес</span></span><span class="pill ${c}">${t}</span></div>`; }).join('') || '<p class="muted small">Пока нет оценок.</p>'}
+    ${unrated.length ? `<p class="muted small" style="margin-top:8px">Ещё не оценены: ${unrated.map(x => esc(x.p.name)).join(', ')}</p>` : ''}
+  </div>
+
   <h3>Покупки по месяцам</h3>
   <div class="card">${barChart(months, v => money(v, bc))}</div>
 
-  <h3>Состояние за 30 дней</h3>
-  <div class="card"><p class="muted small">Средний балл ${S.area === 'face' ? 'кожи' : 'волос'} из отметок «как сегодня» (1–5). Выше — лучше</p>${barChart(state, v => fmtNum(v, 1))}</div>
+  <h3>Состояние по неделям</h3>
+  <div class="card"><p class="muted small">Твоя оценка «как ${S.area === 'face' ? 'кожа' : 'волосы'} за неделю», 1–5. Выше — лучше</p>${barChart(weeks, v => fmtNum(v, 1))}</div>
 
   <h3>До / после</h3>
   ${photos.length >= 2 ? compareBlock(photos) : `<div class="card muted small">Нужно минимум 2 фото. Сейчас: ${photos.length}.</div>`}
@@ -551,12 +576,6 @@ function viewStats() {
 
   <h3>Сколько хватает</h3>
   <div class="card">${lasting.length ? lasting.map(([c, d, n]) => `<div class="rank"><span>${esc(c)} <span class="muted small">· ${n} шт.</span></span><b>${dn(d)}</b></div>`).join('') : '<p class="muted small">Появится, когда закончится первая баночка.</p>'}</div>
-
-  <h3>Лучшие из архива</h3>
-  <div class="card">${best.length ? best.map(b => `<div class="rank"><span>${esc(productOfBottle(b.id).name)}</span>${stars(Math.round((b.rating.effect + b.rating.value) / 2))}</div>`).join('') : '<p class="muted small">Оценивай закончившиеся баночки в «Архиве».</p>'}</div>
-
-  <h3>Какие активы работают</h3>
-  <div class="card"><p class="muted small">Средний балл в дни, когда был этот актив</p>${top.length ? top.slice(0, 6).map(t => `<div class="rank"><span>${esc(t.a)}</span><span><b>${fmtNum(t.avg, 1)}</b> <span class="muted small">· ${dn(t.n)}</span></span></div>`).join('') : '<p class="muted small">Появится после нескольких отметок.</p>'}</div>
 
   <h3>Анкета</h3>
   <div class="card">${pr ? `<p class="small">${esc([...PROFILE[S.area], ...PROFILE.common].map(([k]) => pr[k]).flat().filter(Boolean).join(' · '))}</p><p class="muted small" style="margin-top:6px">Обновлена ${fmtDate(pr.updated)}. Обновляй раз в сезон.</p>` : '<p class="muted small">Не заполнена.</p>'}
@@ -584,42 +603,43 @@ const pairs = arr => arr.map(x => [x, x]);
 const sheetHead = title => `<div class="sheet-head"><h2>${title}</h2><button type="button" class="btn sm ghost" data-act="close">Закрыть</button></div>`;
 
 function viewAdd() {
-  const m = S.modal, ex = m.mode === 'existing', dest = m.dest || 'active';
+  const m = S.modal, ex = m.mode === 'existing', dest = m.dest || 'active', pre = m.pre || {};
   const destRow = `<div class="cbchips">${Object.entries(DEST).filter(([v]) => !ex || v !== 'wish').map(([v, t]) => `<label><input type="radio" name="dest" value="${v}" ${v === dest ? 'checked' : ''} data-chg="dest"><span>${t}</span></label>`).join('')}</div>`;
   const productFields = `
-    <label class="f">Название *<input name="name" required placeholder="Например, Niacinamide 10%"></label>
+    <label class="f">Название *<input name="name" required placeholder="Например, Niacinamide 10%" value="${esc(pre.name || '')}"></label>
     <div class="row2">
-      <label class="f">Бренд<input name="brand" placeholder="The Ordinary"></label>
-      <label class="f">Категория<select name="category">${options(pairs(AREA_CATS[S.area]), AREA_DEFAULT_CAT[S.area])}</select></label>
+      <label class="f">Бренд<input name="brand" list="brandList" placeholder="The Ordinary" value="${esc(pre.brand || '')}"></label>
+      <label class="f">Категория<select name="category">${options(pairs(AREA_CATS[S.area]), pre.category || AREA_DEFAULT_CAT[S.area])}</select></label>
     </div>
+    <datalist id="brandList">${[...new Set([...D.products.map(p => p.brand).filter(Boolean), ...BRANDS])].map(b => `<option value="${esc(b)}">`).join('')}</datalist>
     ${dest === 'wish' ? `
     <label class="f">Примерная цена, ${CUR[base()]}<input name="wishPrice" type="number" inputmode="decimal" min="0" placeholder="0"></label>
     <label class="f">Зачем хочу<input name="wishNote" placeholder="Для чего, кто посоветовал"></label>` : `
     <fieldset><legend>Активы</legend><div class="cbchips">${AREA_ACTIVES[S.area].map(a => cb('actives', a, a)).join('')}</div></fieldset>
     <label class="f">Другие активы (через запятую)<input name="activesExtra" placeholder="Центелла, скволан"></label>
-    <div class="row2">
-      <label class="f">Как часто<select name="frequency">${options(Object.entries(FREQ), 'daily')}</select></label>
-      <label class="f">Это новое для меня?<select name="status">${options([['testing', 'Да, тестирую'], ['approved', 'Нет, проверено']], 'testing')}</select></label>
-    </div>
-    <fieldset><legend>Дни недели (если «по дням недели»)</legend><div class="cbchips">${WEEK.map(([v, t]) => cb('days', v, t)).join('')}</div></fieldset>
+    <label class="f">Как часто<select name="frequency">${options(Object.entries(FREQ), pre.frequency || 'daily')}</select></label>
+    <fieldset><legend>Дни недели (для «по дням недели»)</legend><div class="cbchips">${WEEK.map(([v, t]) => cb('days', v, t)).join('')}</div></fieldset>
     <fieldset><legend>Время</legend><div class="cbchips">${cb('tod', 'morning', '☀︎ Утро', true)}${cb('tod', 'evening', '☾ Вечер', true)}</div></fieldset>
     <label class="check-line"><input type="checkbox" name="fridge"> Хранить в холодильнике</label>`}`;
   const own = D.products.filter(p => p.area === S.area && p.status !== 'rejected');
+  const quick = ex ? '' : `<div class="quick"><input data-quick placeholder="Одной строкой: COSRX пенка 390 бат 150 мл" value="${esc(m.quickText || '')}"><button type="button" class="btn sm primary" data-act="parse">Заполнить</button></div>
+    <p class="muted small" style="margin:-6px 0 12px">Можно надиктовать: нажми 🎤 на клавиатуре. Потом проверь поля ниже.</p>`;
   return `${sheetHead(`Добавить · ${AREAS[S.area].toLowerCase()}`)}
   ${own.length ? `<div class="seg">
     <button type="button" data-act="addMode" data-v="new" class="${!ex ? 'on' : ''}">Новое средство</button>
     <button type="button" data-act="addMode" data-v="existing" class="${ex ? 'on' : ''}">Уже было</button></div>` : ''}
+  ${quick}
   <form data-form="add" class="form">
     <fieldset><legend>Куда</legend>${destRow}</fieldset>
     ${ex ? `<label class="f">Средство<select name="productId">${options(own.sort((a, b) => a.name.localeCompare(b.name)).map(p => [p.id, `${p.brand ? p.brand + ' — ' : ''}${p.name}`]), m.productId)}</select></label>` : productFields}
     ${dest !== 'wish' ? `<div class="section">
       <div class="row2">
-        <label class="f">Цена<input name="price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0"></label>
-        <label class="f">Валюта<select name="currency">${options(Object.keys(CUR).map(c => [c, `${c} ${CUR[c]}`]), base())}</select></label>
+        <label class="f">Цена<input name="price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" value="${pre.price ?? ''}"></label>
+        <label class="f">Валюта<select name="currency">${options(Object.keys(CUR).map(c => [c, `${c} ${CUR[c]}`]), pre.currency || base())}</select></label>
       </div>
       <div class="row2">
-        <label class="f">Объём<input name="volume" type="number" inputmode="decimal" step="0.1" min="0" placeholder="30"></label>
-        <label class="f">Ед.<select name="unit">${options([['ml', 'мл'], ['g', 'г']], 'ml')}</select></label>
+        <label class="f">Объём<input name="volume" type="number" inputmode="decimal" step="0.1" min="0" placeholder="30" value="${pre.volume ?? ''}"></label>
+        <label class="f">Ед.<select name="unit">${options([['ml', 'мл'], ['g', 'г']], pre.unit || 'ml')}</select></label>
       </div>
       <div class="row2">
         <label class="f">Куплено<input name="boughtDate" type="date" value="${today()}"></label>
@@ -632,6 +652,24 @@ function viewAdd() {
       <p class="muted small" style="margin-bottom:10px">«Годен после вскрытия» — значок открытой баночки с цифрой, например 12M.</p>
       <label class="f">Фото баночки (необязательно)<input name="photo" type="file" accept="image/*"></label>
     </div>` : ''}
+    <button class="btn primary block" type="submit">Сохранить</button>
+  </form>`;
+}
+
+function viewEdit() {
+  const p = prod(S.modal.productId);
+  return `${sheetHead('Изменить')}
+  <form data-form="edit" class="form">
+    <label class="f">Название<input name="name" required value="${esc(p.name)}"></label>
+    <div class="row2">
+      <label class="f">Бренд<input name="brand" value="${esc(p.brand)}"></label>
+      <label class="f">Категория<select name="category">${options(pairs(AREA_CATS[p.area]), p.category)}</select></label>
+    </div>
+    <label class="f">Как часто<select name="frequency">${options(Object.entries(FREQ), p.frequency)}</select></label>
+    <fieldset><legend>Дни недели (для «по дням недели»)</legend><div class="cbchips">${WEEK.map(([v, t]) => cb('days', v, t, p.scheduleDays.includes(v))).join('')}</div></fieldset>
+    <fieldset><legend>Время</legend><div class="cbchips">${cb('tod', 'morning', '☀︎ Утро', p.timeOfDay.includes('morning'))}${cb('tod', 'evening', '☾ Вечер', p.timeOfDay.includes('evening'))}</div></fieldset>
+    <fieldset><legend>Активы</legend><div class="cbchips">${[...new Set([...AREA_ACTIVES[p.area], ...p.actives])].map(a => cb('actives', a, a, p.actives.includes(a))).join('')}</div></fieldset>
+    <label class="check-line"><input type="checkbox" name="fridge" ${p.keepInFridge ? 'checked' : ''}> Хранить в холодильнике</label>
     <button class="btn primary block" type="submit">Сохранить</button>
   </form>`;
 }
@@ -697,8 +735,30 @@ function viewPhotoAdd() {
 }
 
 function viewModal() {
-  const views = { add: viewAdd, verdict: viewVerdict, rate: viewRate, profile: viewProfile, photo: viewPhotoAdd };
+  const views = { add: viewAdd, edit: viewEdit, verdict: viewVerdict, rate: viewRate, profile: viewProfile, photo: viewPhotoAdd };
   return `<div class="backdrop" data-act="close"><div class="sheet" data-act="noop" role="dialog" aria-modal="true">${views[S.modal.type]()}</div></div>`;
+}
+
+// ---------- быстрый ввод одной строкой ----------
+const NUM = '(\\d+(?:[.,]\\d+)?)', END = '(?![a-zа-яё])';
+function parseQuick(text) {
+  const pre = {}; let s = ` ${text} `;
+  const take = re => { const m = s.match(re); if (m) s = s.replace(m[0], ' '); return m; };
+  for (const [re, c] of [[new RegExp(NUM + '\\s*(бат|baht|thb|฿|б)' + END, 'i'), 'THB'], [new RegExp(NUM + '\\s*(\\$|долл\\S*|usd|dollar\\S*)', 'i'), 'USD'],
+    [new RegExp('\\$\\s*' + NUM), 'USD'], [new RegExp(NUM + '\\s*(руб\\S*|₽|rub|р)' + END, 'i'), 'RUB']]) {
+    const m = take(re); if (m) { pre.price = parseFloat(m[1].replace(',', '.')); pre.currency = c; break; }
+  }
+  const v = take(new RegExp(NUM + '\\s*(мл|ml|гр|г|g)' + END, 'i'));
+  if (v) { pre.volume = parseFloat(v[1].replace(',', '.')); pre.unit = /^(гр|г|g)$/i.test(v[2]) ? 'g' : 'ml'; }
+  const brands = [...new Set([...D.products.map(p => p.brand).filter(Boolean), ...BRANDS])].sort((a, b) => b.length - a.length);
+  const low = s.toLowerCase();
+  const br = brands.find(b => low.includes(b.toLowerCase()));
+  if (br) { pre.brand = br; const i = low.indexOf(br.toLowerCase()); s = s.slice(0, i) + ' ' + s.slice(i + br.length); }
+  const cat = CAT_WORDS[S.area].find(([, re]) => re.test(text));
+  if (cat) pre.category = cat[0];
+  const name = s.replace(/\s+/g, ' ').trim();
+  pre.name = name ? name[0].toUpperCase() + name.slice(1) : (cat ? cat[0] : '');
+  return pre;
 }
 
 // ---------- фото ----------
@@ -739,6 +799,15 @@ async function closeBottle(id, status) {
   openModal({ type: 'rate', bottleId: id });
 }
 
+// неделя пишется в лог того дня, когда была первая отметка за последние 7 дней
+async function updateWeek(fn) {
+  const last = lastWeekLog(S.area);
+  const l = last && daysBetween(last.date, today()) < 7 ? last : getLog(today());
+  l.week ??= {}; l.week[S.area] ??= {};
+  fn(l.week[S.area]);
+  await saveLog(l);
+}
+
 async function updateLog(fn) {
   const l = getLog(today());
   fn(l); l[S.area + 'Checkin'] = true;
@@ -763,6 +832,15 @@ const ACTIONS = {
   bought: (el, id) => openModal({ type: 'add', mode: 'existing', productId: id, dest: 'active' }),
   verdict: (el, id) => openModal({ type: 'verdict', productId: id }),
   rate: (el, id) => openModal({ type: 'rate', bottleId: id }),
+  edit: (el, id) => openModal({ type: 'edit', productId: id }),
+  parse: () => {
+    const t = document.querySelector('[data-quick]').value.trim();
+    if (!t) { toast('Напиши или надиктуй строку'); return; }
+    S.modal.pre = parseQuick(t); S.modal.quickText = t; render(); toast('Проверь поля');
+  },
+  weekOpen: () => { S.weekOpen = true; render(); },
+  wscore: async el => { await updateWeek(w => { w.score = Number(el.dataset.v); }); S.weekOpen = false; render(); toast('Неделя оценена'); },
+  wissue: async el => { const t = el.dataset.v; await updateWeek(w => { w.issues ??= []; const i = w.issues.indexOf(t); i >= 0 ? w.issues.splice(i, 1) : w.issues.push(t); }); S.weekOpen = true; render(); },
   profile: () => openModal({ type: 'profile' }),
   close: () => { S.modal = null; render(); },
   empty: (el, id) => closeBottle(id, 'empty'),
@@ -817,7 +895,7 @@ const FORMS = {
         actives: [...new Set([...f.getAll('actives'), ...extra])],
         frequency: f.get('frequency') || 'daily', scheduleDays: f.getAll('days').map(Number),
         timeOfDay: tod.length ? tod : ['morning', 'evening'],
-        status: dest === 'wish' ? 'wishlist' : f.get('status') || 'testing',
+        status: dest === 'wish' ? 'wishlist' : 'approved',
         keepInFridge: f.has('fridge'), createdAt: today(),
         wishPrice: Number(f.get('wishPrice')) || null, wishNote: String(f.get('wishNote') || '').trim(),
       };
@@ -838,6 +916,17 @@ const FORMS = {
     if (p.status === 'wishlist') { p.status = 'testing'; await save('products', D.products, p); }
     S.modal = null; S.tab = dest === 'stock' ? 'stock' : 'shelf'; render();
     toast(dest === 'stock' ? 'Добавлено в запас' : 'Добавлено на полку');
+  },
+  async edit(form) {
+    const f = new FormData(form), p = prod(S.modal.productId), tod = f.getAll('tod');
+    Object.assign(p, {
+      name: String(f.get('name')).trim(), brand: String(f.get('brand') || '').trim(), category: f.get('category'),
+      frequency: f.get('frequency'), scheduleDays: f.getAll('days').map(Number), timeOfDay: tod.length ? tod : ['evening'],
+      actives: f.getAll('actives'), keepInFridge: f.has('fridge'),
+    });
+    if (p.frequency === 'cycle' && !p.scheduleDays.length) throw new Error('Выбери дни недели');
+    await save('products', D.products, p);
+    S.modal = null; render(); toast('Сохранено');
   },
   async verdict(form) {
     const f = new FormData(form), p = prod(S.modal.productId);
@@ -908,6 +997,8 @@ const VIEWS = { shelf: viewShelf, stock: viewStock, wish: viewWish, archive: vie
 function render() {
   $('#main').innerHTML = VIEWS[S.tab]();
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === S.tab));
+  const n = expiring().length, st = document.querySelector('.tab[data-tab=stock]');
+  st.dataset.badge = n || ''; st.classList.toggle('badge', n > 0);
   $('#modal').innerHTML = S.modal ? viewModal() : '';
   document.body.classList.toggle('noscroll', !!S.modal);
 }
@@ -938,7 +1029,8 @@ document.addEventListener('change', e => {
   const el = e.target, k = el.dataset.chg;
   const job = (async () => {
     if (el.id === 'importFile') { const f = el.files[0]; el.value = ''; if (f) await importJson(f); return; }
-    if (k === 'dest') { S.modal.dest = el.value; render(); }
+    if (k === 'dest') { const q = document.querySelector('[data-quick]'); if (q) S.modal.quickText = q.value; S.modal.dest = el.value; render(); }
+    if (k === 'wnote') { await updateWeek(w => { w.note = el.value; }); toast('Сохранено'); }
     if (k === 'metric') { await updateLog(l => { l[el.dataset.group === 'skin' ? 'skinMetrics' : 'hairMetrics'][el.dataset.key] = Number(el.value); }); toast('Сохранено'); }
     if (k === 'note') { await updateLog(l => { l[S.area === 'face' ? 'skinMetrics' : 'hairMetrics'].note = el.value; }); toast('Заметка сохранена'); }
     if (k === 'rate') { const v = Number(el.value); if (v > 0) { await setSetting('rates', { ...D.settings.rates, [el.dataset.cur]: v }); render(); } }

@@ -190,3 +190,14 @@ legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 2px; }
 .stars i { font-style: normal; color: var(--line); }
 .ratings { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 4px; font-size: 13px; color: var(--muted); }
 .title-row b { min-width: 0; }
+.hint { display: flex; gap: 8px; font-size: 13.5px; color: var(--muted); background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 8px 0; }
+.weekdone { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: var(--ok); margin: 18px 0 8px; }
+.linkbtn { border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; text-decoration: underline; padding: 0; cursor: pointer; }
+.scores { display: flex; gap: 8px; margin: 10px 0 14px; }
+.scores .chipbtn { flex: 1; font-size: 17px; padding: 10px 0; }
+.quick { display: flex; gap: 8px; margin-bottom: 12px; }
+.quick input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+input.note { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.soon { background: var(--bg2); box-shadow: none; }
+.tab { position: relative; }
+.tab.badge::after { content: attr(data-badge); position: absolute; top: 8px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--warn); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
