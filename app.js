@@ -639,6 +639,27 @@ function weekSeries(get) {
   });
 }
 
+// Линия оценок 1–5 по неделям: смайлики слева, точки только там, где есть оценка
+const FACES = ['😣', '😕', '😐', '🙂', '😍'];
+function lineChart(ws, h = 120, axis = true) {
+  const W = 300, padL = axis ? 26 : 4, padR = 6, padT = 8, padB = axis ? 18 : 6, n = ws.length;
+  const x = i => padL + (W - padL - padR) * i / (n - 1), y = v => padT + (h - padT - padB) * (5 - v) / 4;
+  const pts = ws.map((w, i) => w.v != null ? [x(i), y(w.v), w] : null).filter(Boolean);
+  const grid = axis ? [1, 2, 3, 4, 5].map(v => `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="2" y="${y(v) + 5}" class="fc">${FACES[v - 1]}</text>`).join('') : '';
+  const lbl = axis ? ws.map((w, i) => w.l ? `<text x="${x(i)}" y="${h - 3}" class="xl" text-anchor="middle">${w.l}</text>` : '').join('') : '';
+  const path = pts.length > 1 ? `<polyline points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" class="ln"/>` : '';
+  const dots = (axis ? pts : pts.slice(-1)).map(([a, b, w]) => `<circle cx="${a}" cy="${b}" r="${axis ? 4 : 2.5}" class="dt"><title>${esc(w.t)}: ${fmtNum(w.v, 1)}</title></circle>`).join('');
+  return `<svg class="line" viewBox="0 0 ${W} ${h}"${axis ? '' : ' preserveAspectRatio="none"'} role="img">${grid}${path}${dots}${lbl}</svg>`;
+}
+// «было → стало»: первая и последняя оценка за 12 недель
+function trend(ws) {
+  const v = ws.filter(w => w.v != null);
+  if (!v.length) return '<span class="muted small">нет оценок</span>';
+  const a = v[0].v, z = v[v.length - 1].v, d = z - a;
+  const arr = v.length < 2 || Math.abs(d) < 0.25 ? '<span class="muted">→</span>' : d > 0 ? '<span class="ok">↑</span>' : '<span class="bad">↓</span>';
+  return `<b>${FACES[Math.round(z) - 1]} ${fmtNum(z, 1)}</b> ${arr}${v.length > 1 ? `<span class="muted small"> было ${fmtNum(a, 1)}</span>` : ''}`;
+}
+
 const SHORT = { 'Тонер / эссенция': 'Тонер', 'Актив / сыворотка': 'Сыворотка', 'Несмываемое': 'Несмыв.', 'Термозащита': 'Термо' };
 // Шкала: одна полоска — одна баночка, под ней оценки кожи на той же оси времени
 function timelineBlock(bs) {
@@ -760,9 +781,9 @@ function viewStats() {
   <div class="card">${barChart(months, v => fmtNum(v, 0), true)}<p class="muted small" style="text-align:right">${CUR[bc]}</p></div>
 
   <h3>${S.area === 'face' ? 'Кожа' : 'Волосы'} по неделям</h3>
-  <div class="card"><b class="lbl">В целом</b>${barChart(weeks, v => fmtNum(v, 1), false, 5)}
-    ${metricsOf(S.area).map(c => { const ws = weekSeries(l => l.week?.[S.area]?.metrics?.[c]); const lastV = [...ws].reverse().find(x => x.v)?.v;
-      return `<div class="mini"><span class="grow">${esc(METRIC[c])}</span>${barChart(ws, v => fmtNum(v, 1), false, 5)}<b>${lastV ? fmtNum(lastV, 1) : '—'}</b></div>`; }).join('')}
+  <div class="card"><div class="row"><b class="lbl grow" style="margin:0">В целом</b>${trend(weeks)}</div>${lineChart(weeks)}
+    ${metricsOf(S.area).map(c => { const ws = weekSeries(l => l.week?.[S.area]?.metrics?.[c]);
+      return `<div class="mini"><span class="mname">${esc(METRIC[c])}</span>${lineChart(ws, 34, false)}<span class="mtr">${trend(ws)}</span></div>`; }).join('')}
   </div>
 
   <h3>До / после</h3>
