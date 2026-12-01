@@ -249,3 +249,9 @@ h3 { color: var(--text); font-size: 13px; }
 .cathead .ico { flex-basis: 32px; height: 32px; font-size: 16px; border-radius: 10px; }
 .catgroup .rank { padding-left: 42px; }
 .bars small { white-space: nowrap; }
+.mini { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
+.mini .grow { flex: 0 0 34%; }
+.mini .bars { flex: 1; height: 34px; margin: 0; gap: 2px; }
+.mini .bars small { display: none; }
+.mini > b { width: 28px; text-align: right; }
+.starpick button { font-size: 30px; padding: 2px 0; }

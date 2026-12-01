@@ -231,7 +231,7 @@ async function seed() {
     if ([3, 6].includes(wd)) evening.push(ids.mask);
     await saveLog({
       date, isDemo: true,
-      ...(i % 7 === 0 ? { week: { face: { score: clamp(2 + Math.floor(k / 7)), issues: k < 10 ? ['Высыпания'] : [] }, hair: { score: 4, issues: [] } } } : {}),
+      ...(i % 7 === 0 ? { week: { face: { score: clamp(2 + Math.floor(k / 7)), metrics: { 'Акне': clamp(2 + Math.floor(k / 9)), 'Обезвоженность': clamp(3 + Math.floor(k / 14)) } }, hair: { score: 4 } } } : {}),
       morningBottleIds: [ids.nia, ids.spf], eveningBottleIds: evening,
       skinMetrics: { moisture: clamp(2 + Math.floor(k / 6) + (k % 3 === 0 ? 1 : 0)), pores: clamp(3 + (k > 8 ? 1 : 0)), reactive: k === 4, note: '' },
       hairMetrics: { volume: clamp(3 + (k % 2)), smooth: [3, 6].includes(wd) ? 5 : 3, scalp: 4 },
@@ -286,7 +286,16 @@ const areaSwitch = () => `<div class="seg area">${Object.entries(AREAS).map(([v,
   `<button data-act="area" data-v="${v}" class="${S.area === v ? 'on' : ''}">${v === 'face' ? '🙂' : '💇‍♀️'} ${t}</button>`).join('')}</div>`;
 const header = (title, subtitle, right = '') => `<header class="top"><div><h1>${title}</h1>${subtitle ? `<p class="sub">${subtitle}</p>` : ''}</div>${right}</header>`;
 const left = s => s.left == null ? '' : s.left < 0 ? '<b class="bad">⏳ истёк</b>' : `<span class="${s.left <= 30 ? 'warn' : ''}">⏳ ${s.left <= 60 ? dn(s.left) : Math.round(s.left / 30) + ' мес'}</span>`;
-const starPick = (act, val) => `<div class="starpick">${[1, 2, 3, 4, 5].map(n => `<button class="${val >= n ? 'on' : ''}" data-act="${act}" data-v="${n}" aria-label="${n} из 5">★</button>`).join('')}</div>`;
+const starPick = (act, val, key = '') => `<div class="starpick">${[1, 2, 3, 4, 5].map(n => `<button class="${val >= n ? 'on' : ''}" data-act="${act}" data-v="${n}" data-k="${esc(key)}" aria-label="${n} из 5">★</button>`).join('')}</div>`;
+// проблемы из анкеты → что оцениваем раз в неделю (5 звёзд = отлично)
+const METRIC = {
+  'Акне': 'Без высыпаний', 'Постакне': 'Следы постакне', 'Пигментация': 'Ровный тон', 'Морщины': 'Гладкость',
+  'Обезвоженность': 'Увлажнённость', 'Покраснения': 'Без покраснений', 'Расширенные поры': 'Поры', 'Чёрные точки': 'Без чёрных точек',
+  'Тусклость': 'Сияние', 'Круги под глазами': 'Зона глаз',
+  'Выпадение': 'Мало выпадают', 'Ломкость': 'Прочность', 'Секутся': 'Кончики', 'Пушатся': 'Гладкость', 'Тусклые': 'Блеск',
+  'Нет объёма': 'Объём', 'Медленно растут': 'Рост',
+};
+const metricsOf = area => (profile(area)?.concerns || []).filter(c => METRIC[c]);
 const iconBtn = (act, id, emoji, label, cls = '') => `<button class="btn sm ${cls}" data-act="${act}" data-id="${id}" aria-label="${label}">${emoji}${label ? ' ' + label : ''}</button>`;
 
 function useRow(b, on) {
@@ -367,8 +376,9 @@ function weeklyCard() {
   const w = (ago != null && ago < 7 ? last : getLog(today())).week?.[area] || {};
   return `<h3>Как ${area === 'face' ? 'кожа' : 'волосы'} за неделю</h3>
   <div class="card">
-    ${starPick('wscore', w.score || 0)}
-    <div class="chips-row">${WEEK_ISSUES[area].map(t => `<button class="chipbtn ${(w.issues || []).includes(t) ? 'on' : ''}" data-act="wissue" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    ${metricsOf(area).map(c => `<b class="lbl">${esc(METRIC[c])}</b>${starPick('wmetric', w.metrics?.[c] || 0, c)}`).join('')}
+    <b class="lbl">${metricsOf(area).length ? 'В целом' : 'Общее состояние'}</b>${starPick('wscore', w.score || 0)}
+    ${metricsOf(area).length ? '' : '<p class="muted small" style="margin-bottom:10px">Отметь проблемы в анкете — появятся отдельные оценки</p>'}
     <input class="note" data-chg="wnote" placeholder="Заметка" value="${esc(w.note || '')}">
   </div>`;
 }
@@ -469,6 +479,15 @@ function compareBlock(list) {
   </div>`;
 }
 
+// 12 недель: среднее значение по логам каждой недели
+function weekSeries(get) {
+  return [...Array(12)].map((_, i) => {
+    const to = shiftDays(-7 * (11 - i)), from = shiftDays(-7 * (11 - i) - 6);
+    const sc = Object.values(D.logs).filter(l => l.date >= from && l.date <= to).map(get).filter(v => v != null);
+    return { v: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null, l: i % 3 === 2 ? `${parseD(to).getDate()}.${pad(parseD(to).getMonth() + 1)}` : '', t: 'неделя до ' + fmtDate(to) };
+  });
+}
+
 function viewStats() {
   const bc = base(), r = D.settings.rates, bs = areaBottles();
   const active = bs.filter(b => b.status === 'active');
@@ -493,11 +512,7 @@ function viewStats() {
   }
   const lasting = Object.entries(last).map(([c, a]) => [c, Math.round(a.reduce((x, y) => x + y, 0) / a.length)]).sort((a, b) => b[1] - a[1]);
 
-  const weeks = [...Array(12)].map((_, i) => {
-    const to = shiftDays(-7 * (11 - i)), from = shiftDays(-7 * (11 - i) - 6);
-    const sc = Object.values(D.logs).filter(l => l.date >= from && l.date <= to).map(l => areaScore(l, S.area)).filter(v => v != null);
-    return { v: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null, l: i % 3 === 2 ? `${parseD(to).getDate()}.${pad(parseD(to).getMonth() + 1)}` : '', t: 'неделя до ' + fmtDate(to) };
-  });
+  const weeks = weekSeries(l => areaScore(l, S.area));
   const map = bs.filter(b => ['active', 'empty', 'decluttered'].includes(b.status) && b.price && !isGadget(prod(b.productId))).map(b => {
     const s = bottleStats(b), d = Math.max(14, s.days || 0);
     return { b, p: prod(b.productId), r: b.rating, month: toBase(b.price, b.currency) / d * 30 };
@@ -529,7 +544,10 @@ function viewStats() {
   <div class="card">${barChart(months, v => fmtNum(v, 0), true)}<p class="muted small" style="text-align:right">${CUR[bc]}</p></div>
 
   <h3>${S.area === 'face' ? 'Кожа' : 'Волосы'} по неделям</h3>
-  <div class="card">${barChart(weeks, v => fmtNum(v, 1), false, 5)}</div>
+  <div class="card"><b class="lbl">В целом</b>${barChart(weeks, v => fmtNum(v, 1), false, 5)}
+    ${metricsOf(S.area).map(c => { const ws = weekSeries(l => l.week?.[S.area]?.metrics?.[c]); const lastV = [...ws].reverse().find(x => x.v)?.v;
+      return `<div class="mini"><span class="grow">${esc(METRIC[c])}</span>${barChart(ws, v => fmtNum(v, 1), false, 5)}<b>${lastV ? fmtNum(lastV, 1) : '—'}</b></div>`; }).join('')}
+  </div>
 
   <h3>До / после</h3>
   ${photos.length >= 2 ? compareBlock(photos) : ''}
@@ -809,6 +827,7 @@ const ACTIONS = {
   },
   weekOpen: () => { S.weekOpen = true; render(); },
   wscore: async el => { await updateWeek(w => { w.score = Number(el.dataset.v); }); S.weekOpen = false; render(); toast('Неделя оценена'); },
+  wmetric: async el => { await updateWeek(w => { w.metrics ??= {}; w.metrics[el.dataset.k] = Number(el.dataset.v); }); S.weekOpen = true; render(); },
   wissue: async el => { const t = el.dataset.v; await updateWeek(w => { w.issues ??= []; const i = w.issues.indexOf(t); i >= 0 ? w.issues.splice(i, 1) : w.issues.push(t); }); S.weekOpen = true; render(); },
   profile: () => openModal({ type: 'profile' }),
   close: () => { S.modal = null; render(); },
