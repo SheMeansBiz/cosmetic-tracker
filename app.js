@@ -286,7 +286,7 @@ const areaSwitch = () => `<div class="seg area">${Object.entries(AREAS).map(([v,
   `<button data-act="area" data-v="${v}" class="${S.area === v ? 'on' : ''}">${v === 'face' ? '🙂' : '💇‍♀️'} ${t}</button>`).join('')}</div>`;
 const header = (title, subtitle, right = '') => `<header class="top"><div><h1>${title}</h1>${subtitle ? `<p class="sub">${subtitle}</p>` : ''}</div>${right}</header>`;
 const left = s => s.left == null ? '' : s.left < 0 ? '<b class="bad">⏳ истёк</b>' : `<span class="${s.left <= 30 ? 'warn' : ''}">⏳ ${s.left <= 60 ? dn(s.left) : Math.round(s.left / 30) + ' мес'}</span>`;
-const FACES = ['😣', '😕', '😐', '🙂', '😍'];
+const starPick = (act, val) => `<div class="starpick">${[1, 2, 3, 4, 5].map(n => `<button class="${val >= n ? 'on' : ''}" data-act="${act}" data-v="${n}" aria-label="${n} из 5">★</button>`).join('')}</div>`;
 const iconBtn = (act, id, emoji, label, cls = '') => `<button class="btn sm ${cls}" data-act="${act}" data-id="${id}" aria-label="${label}">${emoji}${label ? ' ' + label : ''}</button>`;
 
 function useRow(b, on) {
@@ -362,12 +362,12 @@ function weeklyCard() {
   const area = S.area;
   const last = lastWeekLog(area), ago = last ? daysBetween(last.date, today()) : null;
   if (ago != null && ago < 7 && !S.weekOpen) {
-    return `<div class="weekdone"><span>✓ Неделя ${FACES[last.week[area].score - 1]}</span><button class="linkbtn" data-act="weekOpen">изменить</button></div>`;
+    return `<div class="weekdone"><span>✓ Неделя ${stars(last.week[area].score)}</span><button class="linkbtn" data-act="weekOpen">изменить</button></div>`;
   }
   const w = (ago != null && ago < 7 ? last : getLog(today())).week?.[area] || {};
   return `<h3>Как ${area === 'face' ? 'кожа' : 'волосы'} за неделю</h3>
   <div class="card">
-    <div class="scores">${FACES.map((f, i) => `<button class="chipbtn ${w.score === i + 1 ? 'on' : ''}" data-act="wscore" data-v="${i + 1}">${f}</button>`).join('')}</div>
+    ${starPick('wscore', w.score || 0)}
     <div class="chips-row">${WEEK_ISSUES[area].map(t => `<button class="chipbtn ${(w.issues || []).includes(t) ? 'on' : ''}" data-act="wissue" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
     <input class="note" data-chg="wnote" placeholder="Заметка" value="${esc(w.note || '')}">
   </div>`;
@@ -445,9 +445,9 @@ function viewArchive() {
 // ---------- 5. Аналитика ----------
 function areaScore(l, area) { return l.week?.[area]?.score ?? null; }
 
-const barChart = (items, fmt) => {
-  const max = Math.max(...items.map(x => x.v || 0), 0.0001);
-  return `<div class="bars">${items.map(x => `<div title="${esc(x.t || '')}${x.v ? ': ' + fmt(x.v) : ''}"><i class="${x.v ? 'has' : ''}" style="height:${x.v ? x.v / max * 100 : 2}%"></i><small>${x.l}</small></div>`).join('')}</div>`;
+const barChart = (items, fmt, labels = false, fixedMax = 0) => {
+  const max = fixedMax || Math.max(...items.map(x => x.v || 0), 0.0001);
+  return `<div class="bars ${labels ? 'labeled' : ''}">${items.map(x => `<div title="${esc(x.t || '')}${x.v ? ': ' + fmt(x.v) : ''}">${labels ? `<em>${x.v ? fmt(x.v) : ''}</em>` : ''}<i class="${x.v ? 'has' : ''}" style="height:${x.v ? x.v / max * 100 : 2}%"></i><small>${x.l}</small></div>`).join('')}</div>`;
 };
 
 const bPhoto = (id, kind) => D.photos.find(x => x.bottleId === id && x.kind === kind);
@@ -496,7 +496,7 @@ function viewStats() {
   const weeks = [...Array(12)].map((_, i) => {
     const to = shiftDays(-7 * (11 - i)), from = shiftDays(-7 * (11 - i) - 6);
     const sc = Object.values(D.logs).filter(l => l.date >= from && l.date <= to).map(l => areaScore(l, S.area)).filter(v => v != null);
-    return { v: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null, l: i % 3 === 2 ? fmtDate(to).replace('.', '') : '', t: 'неделя до ' + fmtDate(to) };
+    return { v: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null, l: i % 3 === 2 ? `${parseD(to).getDate()}.${pad(parseD(to).getMonth() + 1)}` : '', t: 'неделя до ' + fmtDate(to) };
   });
   const map = bs.filter(b => ['active', 'empty', 'decluttered'].includes(b.status) && b.price && !isGadget(prod(b.productId))).map(b => {
     const s = bottleStats(b), d = Math.max(14, s.days || 0);
@@ -507,30 +507,29 @@ function viewStats() {
   const verdict = r => r.effect >= 4 && r.value >= 4 ? ['approved', '👍'] : r.effect <= 2 ? ['rejected', '👎'] : r.value <= 2 ? ['testing', '💸'] : ['archive', '🤷'];
   const photos = photosOf(S.area);
   const pr = profile(S.area);
-  const kpi = (e, label, v, wide) => `<div class="card kpi ${wide ? 'wide' : ''}"><small>${e} ${label}</small><b>${money(v, bc)}</b></div>`;
 
   return `
   ${areaSwitch()}
   ${header('Аналитика')}
   <div class="seg">${Object.keys(CUR).map(c => `<button data-act="base" data-v="${c}" class="${bc === c ? 'on' : ''}">${CUR[c]}</button>`).join('')}</div>
 
-  <div class="kpis">
-    ${kpi('📅', 'Уход в день', dayCost)}${kpi('🗓', 'Уход в месяц', dayCost * 30)}
-    ${kpi('🛍', 'Куплено в ' + MONTHS[now.getMonth()], months[5].v)}${kpi('📦', 'В запасе', stockSum)}
-    ${kpi('🗑', 'Впустую', lost, true)}
+  <div class="card money">
+    <small class="muted">💸 Уход в месяц</small><b>${money(dayCost * 30, bc)}</b><span class="muted small">${money(dayCost, bc)} в день</span>
   </div>
+  <div class="minis"><div class="card"><small class="muted">📦 В запасе</small><b>${money(stockSum, bc)}</b></div><div class="card"><small class="muted">🗑 Впустую</small><b>${money(lost, bc)}</b></div></div>
 
   <h3>Что работает</h3>
   <div class="card">
-    ${rated.map(x => { const [c, t] = verdict(x.r); return `<div class="rank">${ico(x.p.category)}<span class="grow">${fullName(x.p)}<br>${stars(x.r.effect)}</span><span class="muted small">${money(x.month, bc)}/мес</span><span class="pill ${c}">${t}</span></div>`; }).join('') || '<p class="muted small">Нет оценок</p>'}
+    ${AREA_CATS[S.area].filter(c => rated.some(x => x.p.category === c)).map(c => `<div class="catgroup"><div class="cathead">${ico(c)}<b>${esc(c)}</b></div>
+      ${rated.filter(x => x.p.category === c).map(x => { const [k, t] = verdict(x.r); return `<div class="rank"><span class="grow">${fullName(x.p)}<br>${stars(x.r.effect)}</span><span class="muted small">${money(x.month, bc)}/мес</span><span class="pill ${k}">${t}</span></div>`; }).join('')}</div>`).join('') || '<p class="muted small">Нет оценок</p>'}
     ${unrated ? `<p class="muted small" style="margin-top:8px">⭐ Без оценки: ${unrated}</p>` : ''}
   </div>
 
   <h3>Покупки</h3>
-  <div class="card">${barChart(months, v => money(v, bc))}</div>
+  <div class="card">${barChart(months, v => fmtNum(v, 0), true)}<p class="muted small" style="text-align:right">${CUR[bc]}</p></div>
 
   <h3>${S.area === 'face' ? 'Кожа' : 'Волосы'} по неделям</h3>
-  <div class="card">${barChart(weeks, v => FACES[Math.round(v) - 1])}</div>
+  <div class="card">${barChart(weeks, v => fmtNum(v, 1), false, 5)}</div>
 
   <h3>До / после</h3>
   ${photos.length >= 2 ? compareBlock(photos) : ''}

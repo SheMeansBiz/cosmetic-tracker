@@ -235,3 +235,17 @@ h3 { color: var(--text); font-size: 13px; }
 .actions .btn.sm { min-width: 44px; }
 .progress { background: var(--bg2); }
 .progress i { background: var(--ok) !important; }
+.starpick { display: flex; gap: 4px; margin: 4px 0 12px; }
+.starpick button { flex: 1; border: 0; background: none; font-size: 38px; line-height: 1; color: var(--line); cursor: pointer; padding: 4px 0; }
+.starpick button.on { color: var(--warn); }
+.money b { display: block; font: 700 40px/1.1 var(--serif); color: var(--text); margin: 4px 0 2px; }
+.minis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.minis b { display: block; font-size: 20px; font-weight: 700; margin-top: 2px; }
+.bars.labeled { height: 150px; }
+.bars em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.bars small { font-size: 12px; color: var(--text); }
+.catgroup + .catgroup { margin-top: 14px; }
+.cathead { display: flex; align-items: center; gap: 10px; padding-bottom: 4px; }
+.cathead .ico { flex-basis: 32px; height: 32px; font-size: 16px; border-radius: 10px; }
+.catgroup .rank { padding-left: 42px; }
+.bars small { white-space: nowrap; }
